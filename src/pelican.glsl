@@ -1,5 +1,5 @@
 // =====================================================================
-// pelican.glsl v3 — 鹈鹕杀手「P-7」（全片共享角色，由「角色」代理维护，其他镜头只读）
+// pelican.glsl v3 — 鹈鹕杀手「P-7」（全片共享角色）
 // ---------------------------------------------------------------------
 // 【坐标】局部坐标：脚底 y=0，面朝 +z（喙指向 +z），+x 是它的左侧 = 义眼一侧。站姿身高含帽约 1.55m，喙长 .43m。
 //   缩放：sdPel(p/s, m)*s。镜头自己做世界↔局部变换（平移 + 绕 y 旋转：lp = w - pos; lp.xz *= rot(yaw);）。
@@ -7,12 +7,13 @@
 //   PelPose ps = pelPose(); pelSignature(ps); ps.time = iTime; ...   // 在 mainImage 里设姿态
 //   pelPrep(ps);                                  // 每像素一次：骨架/IK/挂点预计算进全局 PG_*（必须在 map 之前）
 //   map():   float m; float d = sdPel(局部p, m);  // m = 材质 ID（1..19，含小数子 ID）
+//            sdPelStanding(p,m) 用于双臂自然下垂、双脚对称静立的姿态，仅四肢做镜像，保留头部不对称细节。
 //   着色:    PelMat pm = pelMat(m, 局部p, 局部法线n);   // .alb .rough .metal .emi .n .sss .aniso .spec .tng
 //            col = pm.emi + pelAmbient(pm, rd, 天光色, 地面反光色)
 //                + Σ pelPointLight(pm, p, rd, 灯位置, 灯颜色强度) * pelHatShadow(局部p, 指向灯的方向)
 //            （或 pelLight(pm, rd, l单位方向, 已衰减入射光)；含湿羽各向异性、喉囊透光、湿风衣强高光、逆光轮廓）
-//   旧接口仍可用：sdPelican(p, ps, m) / pelMaterial(m, p, n, ps) —— 内部按 ps 自动 pelPrep（有缓存，但编译更重），新镜头请用上面的写法。
-//   编译技巧：把 calcNormal 的 4 次采样并进步进循环（见 _turntable.js / S03.js 的 mainImage），map() 在源码中只出现一次，编译时间减半。
+//   sdPelican(p, ps, m) / pelMaterial(m, p, n, ps) 保留独立 v1 造型，挂点不适用 v3。新镜头请用上面的写法。
+//   编译技巧：把法线的 4 次采样并进步进循环（见 _turntable.js / S03a.js），map() 在源码中只出现一次。
 // 【PelPose 字段】（v1 字段含义不变）
 //   wing 0..1 双翼从风衣背缝展开（1=翼展约 3m，5 根指羽张开）   flap 振翅相位(弧度)   coat 0..1 风衣下摆被风吹起
 //   headYaw 转头(+ 向它的左侧)   headPitch 颈部前探（+ 时颈前探；要「低头垂喙」请用 nod）
@@ -25,12 +26,12 @@
 //   pouch   喉囊鼓胀 0..1（默认 .25；呼吸 = .25+.07*sin(t*1.6)）
 //   gun     左轮：0 无 | 1 藏在喉囊（喉囊里透出枪影）| 1→2 滑到喙尖 | 2→3 落入右翼尖 | 3 握在右翼尖
 //   aim     0..1 右翼尖前伸举枪（配合 gun=3）
-//   iris    义眼 9 叶光圈张开 0(小孔)..1(全开)   irisRot 叶片整体旋转角（弧度，叶缝 0 在眼局部 +x 起逆时针 irisRot；
-//           与龙脊匝道对齐：irisRot = LJ_RAMP_A0 + 镜头相机滚转补偿，见 S03.js）
+//   iris    义眼 9 叶光圈张开 0(小孔)..1(全开)   irisRot 九边形边法线的逆时针转角（眼局部 +x 起，弧度）
+//           叶缝从顶点 irisRot + PI/9 开始，向外顺时针扭转 .95 弧度。与龙脊的投影对齐见 S03b.js。
 //   bioEye  右眼(生物眼，-x 侧)睁开 0..1（平时 0：半闭、藏在帽檐阴影里）
 //   wind    0..1 衣摆高频翻飞（骑行/滑翔/车顶）   time 动画时间（传 iTime；衣摆/呼吸/滴水用）
 //   lod     0 近景全细节 | 1 中景（无纽扣/指羽/蹼/开衩）| 2 剪影（十几个基元）| 3 发光点：不要调 sdPel，用 pelEyeDot()
-//   macro   1 = 头部 SDF 里挖掉义眼，镜头自己并入 sdPelEyeMacroL()（只在相机离眼 < 0.3m 时）
+//   macro   1 = 头部挖掉义眼，自行并入 sdPelEyeMacroL()（距眼 < 0.3m）。2 = 同上但省去角膜和雨珠，供解析折射用。
 //   handR/handL vec4：xyz=右/左翼尖目标（局部坐标），w=权重(0 按姿态自动)。摘帽、扶车门等自定义动作
 // 【姿态预设】pelSignature(ps) 站立·喙垂胸·帽檐压低 | pelRidePose(ps, pedal) | pelGlidePose(ps, 展开0..1) | pelRoofPose(ps)
 //             pelWalkPose(ps, 相位) | pelSitPose(ps) | pelAimPose(ps)（gun=3,aim=1） | pelLookUp(ps) 抬头平视
@@ -39,7 +40,9 @@
 //   float sdRevolver(p, out mat)     老式六发左轮：原点=握把顶(手握处)，+z 枪管方向，+y 枪背。长约 .27m
 //   float sdCyberBike(p, ps, out mat) 赛博自行车：与 sdPel 同一局部坐标（ps.ride=1 时人车对齐）；车轮转角 = ps.pedal*2.6
 //   float sdPelEyeMacro(e, ps, out mat)  义眼微距子 SDF（眼局部坐标 e：原点眼心，+z 朝外，单位米；半径约 1.5cm）
-//   float sdPelEyeMacroL(局部p, out mat) 同上，输入 sdPel 局部坐标（需 pelPrep，ps.macro=1）
+//   float sdPelEyeMacroL(局部p, out mat) 同上，输入 sdPel 局部坐标（需 pelPrep，ps.macro=1 或 2）
+//   PelMat pelMatEye(m,p,n) 微距材质（8..8.4）。pgEye(p) 返回眼局部坐标，pelIris(眼局部xy,ps) 返回叶片相位、覆盖、孔边距离。
+//   展翼和拔枪需另取并集：sdPelWings(p,out m) / sdPelGun(p,out m)，均需先 pelPrep。
 // 【挂点 / 坐标】（返回 sdPel 局部坐标；全部是纯函数，不依赖 pelPrep）
 //   pelHeadToBody(ps, h) / pelHeadDir(ps, v)   头部坐标(头心原点, +z 喙向)→局部；pelHeadPos(ps) 头心
 //   pelEyePos(ps) 义眼中心   pelEyeFrame(ps, out c, out mat3 B)  B 列=(ex,ey,ez)，ez 朝外；眼局部 e = transpose(B)*(p-c)
@@ -80,7 +83,7 @@ void pelAimPose(inout PelPose p){ p.gun=3.; p.aim=1.; p.nod=.15; p.lean=.05; }
 #define PEL_U(dd,mm) { float d_=(dd); if(d_<d){ d=d_; mat=(mm); } }
 const vec3 PEL_HIP=vec3(0.,.45,0.);
 // 渐细胶囊（比 sdRoundCone 便宜得多；锥度小时误差可忽略）
-float sdTaper(vec3 p,vec3 a,vec3 b,float r1,float r2){ vec3 pa=p-a,ba=b-a; float h=sat(dot(pa,ba)/dot(ba,ba)); return length(pa-ba*h)-mix(r1,r2,h); }
+float sdTaper(vec3 p,vec3 a,vec3 b,float r1,float r2){ vec3 pa=p-a,ba=b-a; float h=sat(dot(pa,ba)/max(dot(ba,ba),1e-12)); return length(pa-ba*h)-mix(r1,r2,h); }
 const float PEL_HAT_FOLLOW=.45;                              // 帽子跟随低头的比例
 
 // ---------------------------------------------------------------- 骨架变换（纯函数）
@@ -230,9 +233,10 @@ vec3 pgEye(vec3 p){ return (pgHead(pgUpper(p))-PEL_EYE_C)*pelEyeBasisH(); }   //
 float pelIrisR(PelPose ps){ return mix(.0021,.0078,sat(ps.iris)); }
 // 返回 vec3(叶片坐标 u∈[0,1)（叶缝处跳变）, 是否被叶片覆盖(0 孔/1 叶), 到孔边距离)
 vec3 pelIris(vec2 uv,PelPose ps){
-  float r=length(uv), a=atan(uv.y,uv.x)-ps.irisRot, rA=pelIrisR(ps), sw=TAU/9.;
+  float r=length(uv), a=atan(uv.y,uv.x+1e-10)-ps.irisRot, rA=pelIrisR(ps), sw=TAU/9.;
   float k=floor(a/sw+.5), al=a-k*sw; float xp=r*cos(al);
-  float phi=a+acos(clamp(rA/max(r,1e-5),-1.,1.));
+  float corner=rA/cos(.5*sw);
+  float phi=a-.5*sw+.95*sat((r-corner)/(.0108-corner));
   return vec3(fract(phi/sw),step(rA,xp),xp-rA);
 }
 // ---------------------------------------------------------------- 礼帽（原点=帽檐平面中心，+y 上，+z 前）
@@ -356,7 +360,14 @@ float sdCyberBike(vec3 p,PelPose ps,out float mat){
   return d;
 }
 // ---------------------------------------------------------------- 义眼微距子 SDF（眼局部 e：原点眼心，+z 朝外，单位米）
-// 半径：眼球 .0135；黄铜刻度环 r∈[.0108,.015]；9 叶片 z≈.006；投影屏 z≈.0024；角膜壳 r<.0109；雨珠在环上 a=2.62
+// 半径：眼球 .0135；黄铜刻度环 r∈[.0108,.015]；9 叶片 z≈.006；投影屏 z≈.0024；角膜壳 r<.0109。
+// 最后一字中心在 .72 rad，角膜水珠遮住编号的末位。
+const float PEL_DROP_A=.72;
+vec2 pelDropXY(){ return vec2(cos(PEL_DROP_A),sin(PEL_DROP_A))*.0127; }
+vec2 pelEngraving(vec2 uv){
+  float ca=.17, a=atan(uv.y,uv.x+1e-10);
+  return vec2(mod(PEL_DROP_A+ca*10.5-a,TAU)/ca,(length(uv)-.01146)/.00224);
+}
 float sdPelEyeMacro(vec3 e,PelPose ps,out float mat){
   float d=1e9; mat=8.;
   float r=length(e.xy);
@@ -364,7 +375,7 @@ float sdPelEyeMacro(vec3 e,PelPose ps,out float mat){
   shell=smax(shell,-(r-.0108),.0004);
   PEL_U(shell,8.1)
   vec2 rq=vec2(r-.0129,e.z-.0089); float ring=sdBox2(rq,vec2(.0021,.0013))-.0002;
-  float a=atan(e.y,e.x); float sw=TAU/60.; float ta=(a-floor(a/sw+.5)*sw)*r;
+  float a=atan(e.y,e.x+1e-10); float sw=TAU/60.; float ta=(a-floor(a/sw+.5)*sw)*r;
   float tick=max(max(abs(ta)-.00005,abs(r-.01425)-.0004),-(e.z-.0099));
   ring=smax(ring,-tick,.00003);
   PEL_U(ring,8.1)
@@ -378,8 +389,8 @@ float sdPelEyeMacro(vec3 e,PelPose ps,out float mat){
   if(ps.macro<1.5){
     float cor=max(abs(length(e-vec3(0.,0.,-.004))-.0152)-.00012,r-.0109);
     PEL_U(cor,8.3)
-    vec2 dp=vec2(cos(2.62),sin(2.62))*.0127;
-    float drop=sdEllipsoid(e-vec3(dp,.0101),vec3(.0024,.0024,.0019));
+    vec2 dp=pelDropXY();
+    float drop=sdEllipsoid(e-vec3(dp,.0104),vec3(.00172,.00172,.00145));
     PEL_U(drop,8.4)
   }
   return d;
@@ -447,8 +458,50 @@ float pgHeadSDF(vec3 h,inout float mat){
   return d;
 }
 // ================================================================ 主体
+void pgLimbs(vec3 p,vec3 q,int i,float lod0,inout float d,inout float mat){
+  // ================= 双臂（袖子）+ 翼尖
+  vec3 S=(i==0?PG_S[0]:PG_S[1]),E=(i==0?PG_E[0]:PG_E[1]),H=(i==0?PG_H[0]:PG_H[1]),fd=(i==0?PG_FD[0]:PG_FD[1]);
+  float ab=sdCapsule(q,S,H+fd*.1,.09);
+  if(ab<d+.04){
+    float sl=sdTaper(q,S,E,.07,.058);
+    sl=smin(sl,sdTaper(q,E,H,.058,.05),.03);
+    PEL_U(sl,1.)
+    float grip=(i==0?PG_GRIP[0]:PG_GRIP[1]); vec3 up=(i==0?PG_UP[0]:PG_UP[1]);
+    vec3 sx=cross(up,fd);
+    vec3 hl=q-H; hl=vec3(dot(hl,sx),dot(hl,up),dot(hl,fd));
+    float hand=sdEllipsoid(hl-vec3(0.,0.,.03),vec3(.03,.022,.05));
+    if(lod0>.5){
+      for(int k=ZERO;k<3;k++){
+        float fk=float(k)-1.;
+        vec3 o=vec3(fk*.016,.0,.06);
+        vec3 dir=normalize(vec3(fk*.25*(1.-grip),-.9*grip,1.));
+        hand=smin(hand,sdCapsule(hl,o,o+dir*(.085-.012*abs(fk)),.009-.002*abs(fk)),.012);
+      }
+    }
+    PEL_U(hand,10.)
+  }
+  // ================= 腿：机械护甲 + 橙色蹼足
+  vec3 hip=(i==0?PG_HIP[0]:PG_HIP[1]),K=(i==0?PG_K[0]:PG_K[1]),A=(i==0?PG_A[0]:PG_A[1]);
+  float lb=min(sdCapsule(p,hip,K,.07),sdCapsule(p,K,A+PG_FF*.07,.1));
+  if(lb<d+.02){
+    float sd=i==0?1.:-1.;
+    float leg=sdTaper(p,hip,K,.05,.04);
+    leg=smin(leg,sdTaper(p,K,A,.036,.026),.015);
+    PEL_U(leg,15.)
+    vec3 fl=p-A; fl=vec3(fl.x*sd,dot(fl,PG_FU),dot(fl,PG_FF));
+    PEL_U(sdRoundBox(fl-vec3(0.,-.018,-.005),vec3(.017,.02,.022),.01),15.)
+    if(lod0>.5){
+      vec3 fa=vec3(abs(fl.x),fl.yz);
+      float ft=min(sdTaper(fl,vec3(0.,-.05,.01),vec3(0.,-.057,.095),.0085,.007),sdTaper(fa,vec3(0.,-.05,.01),vec3(.034,-.056,.088),.0085,.007));
+      float web=max(max(abs(fl.x)-max(fl.z,0.)*.46,fl.z-.075-.012*cos(fl.x*60.)),abs(fl.y+.054)-.0025);
+      web=max(web,-fl.z+.005);
+      ft=smin(ft,web,.006);
+      PEL_U(ft,9.)
+    } else { PEL_U(sdEllipsoid(fl-vec3(0.,-.05,.05),vec3(.05,.012,.065)),9.) }
+  }
+}
 // 先 pelPrep(ps)，map() 里调 sdPel(局部p, m)
-float sdPel(vec3 p,out float mat){
+float pgBody(vec3 p,bool standing,out float mat){
   mat=0.;
   vec3 root=PG_ROOT;
   float bnd=sdCapsule(p,PG_B0,PG_B1,PG_BR);
@@ -505,50 +558,9 @@ float sdPel(vec3 p,out float mat){
   // 领口暗红内衬
   float scarf=sdEllipsoid(q-vec3(0.,1.,.09),vec3(.07,.06,.06));
   if(scarf<d){ d=smin(d,scarf,.01); mat=12.; }
-  // ================= 双臂（袖子）+ 翼尖；展翼
-  for(int i=ZERO;i<2;i++){
-    vec3 S=(i==0?PG_S[0]:PG_S[1]),E=(i==0?PG_E[0]:PG_E[1]),H=(i==0?PG_H[0]:PG_H[1]),fd=(i==0?PG_FD[0]:PG_FD[1]);
-    float ab=sdCapsule(q,S,H+fd*.1,.09);
-    if(ab<d+.04){
-      float sl=sdTaper(q,S,E,.07,.058);
-      sl=smin(sl,sdTaper(q,E,H,.058,.05),.03);
-      PEL_U(sl,1.)
-      float grip=(i==0?PG_GRIP[0]:PG_GRIP[1]); vec3 up=(i==0?PG_UP[0]:PG_UP[1]);
-      vec3 sx=cross(up,fd);
-      vec3 hl=q-H; hl=vec3(dot(hl,sx),dot(hl,up),dot(hl,fd));
-      float hand=sdEllipsoid(hl-vec3(0.,0.,.03),vec3(.03,.022,.05));
-      if(lod0>.5){
-        for(int k=ZERO;k<3;k++){
-          float fk=float(k)-1.;
-          vec3 o=vec3(fk*.016,.0,.06);
-          vec3 dir=normalize(vec3(fk*.25*(1.-grip),-.9*grip,1.));
-          hand=smin(hand,sdCapsule(hl,o,o+dir*(.085-.012*abs(fk)),.009-.002*abs(fk)),.012);
-        }
-      }
-      PEL_U(hand,10.)
-    }
-  }
-  // ================= 腿：机械护甲 + 橙色蹼足
-  for(int i=ZERO;i<2;i++){
-    vec3 hip=(i==0?PG_HIP[0]:PG_HIP[1]),K=(i==0?PG_K[0]:PG_K[1]),A=(i==0?PG_A[0]:PG_A[1]);
-    float lb=min(sdCapsule(p,hip,K,.07),sdCapsule(p,K,A+PG_FF*.07,.1));
-    if(lb<d+.02){
-      float sd=i==0?1.:-1.;
-      float leg=sdTaper(p,hip,K,.05,.04);
-      leg=smin(leg,sdTaper(p,K,A,.036,.026),.015);
-      PEL_U(leg,15.)
-      vec3 fl=p-A; fl=vec3(fl.x*sd,dot(fl,PG_FU),dot(fl,PG_FF));
-      PEL_U(sdRoundBox(fl-vec3(0.,-.018,-.005),vec3(.017,.02,.022),.01),15.)
-      if(lod0>.5){
-        vec3 fa=vec3(abs(fl.x),fl.yz);
-        float ft=min(sdTaper(fl,vec3(0.,-.05,.01),vec3(0.,-.057,.095),.0085,.007),sdTaper(fa,vec3(0.,-.05,.01),vec3(.034,-.056,.088),.0085,.007));
-        float web=max(max(abs(fl.x)-max(fl.z,0.)*.46,fl.z-.075-.012*cos(fl.x*60.)),abs(fl.y+.054)-.0025);
-        web=max(web,-fl.z+.005);
-        ft=smin(ft,web,.006);
-        PEL_U(ft,9.)
-      } else { PEL_U(sdEllipsoid(fl-vec3(0.,-.05,.05),vec3(.05,.012,.065)),9.) }
-    }
-  }
+  // 静立时对四肢取最近一侧。保留衣摆的独立风动和义眼左右差异。
+  if(standing) pgLimbs(vec3(abs(p.x),p.yz),lq,0,lod0,d,mat);
+  else for(int i=ZERO;i<2;i++) pgLimbs(p,q,i,lod0,d,mat);
   // ================= 颈（S 形，4 段渐细圆锥，下半段藏进立领）+ 头
   float nb=sdCapsule(q,PG_N0,PG_N4,.16);
   if(nb<d+.05){
@@ -572,6 +584,8 @@ float sdPel(vec3 p,out float mat){
   }
   return d;
 }
+float sdPel(vec3 p,out float mat){ return pgBody(p,false,mat); }
+float sdPelStanding(vec3 p,out float mat){ return pgBody(p,true,mat); }
 // ---------------------------------------------------------------- 双翼（单独函数：只有展翼镜头才调用，省编译）
 // 需 pelPrep；ps.wing>0 时在 map() 里：if(PG.wing>.01){ float wm; float wd=sdPelWings(局部p,wm); if(wd<d){ d=wd; m=wm; } }
 float sdPelWings(vec3 p,out float mat){
@@ -619,12 +633,12 @@ struct PelMat { vec3 alb; float rough; float metal; vec3 emi; vec3 n; float sss;
 vec3 pelEyeFaceEmi(vec2 uv,PelPose ps){
   float r=length(uv); vec3 ir=pelIris(uv,ps);
   vec3 red=vec3(1.,.09,.04);
-  float core=(1.-ir.y)*smoothstep(.0118,.0,r);
+  float core=(1.-ir.y)*(1.-smoothstep(0.,.0118,r));
   float edge=ir.y*exp(-max(ir.z,0.)/.0009)*step(r,.0112);
-  return red*ps.eyeGlow*(core*(5.+4.*smoothstep(.004,0.,r))+edge*1.6);
+  return red*ps.eyeGlow*(core*(9.-4.*smoothstep(0.,.004,r))+edge*1.6);
 }
 // 材质表（索引 = 材质 ID 整数部分）：反照率 / (粗糙度, 高光, 透光sss, 各向异性) / 噪声频率1 / (频率2 缩放, 法线扰动, 反照率起伏, 湿润影响)
-const vec3 PM_ALB[20]=vec3[20](vec3(.5),vec3(.0085,.0095,.013),vec3(.42,.45,.48),vec3(.72,.63,.5),vec3(.78,.34,.19),vec3(.028,.027,.03),
+const vec3 PM_ALB[20]=vec3[20](vec3(.5),vec3(.0085,.0095,.013),vec3(.42,.45,.48),vec3(.807,.716,.578),vec3(.815,.352,.195),vec3(.028,.027,.03),
   vec3(.008,.008,.009),vec3(.6),vec3(.03),vec3(.75,.3,.08),vec3(.38,.4,.43),vec3(.72,.52,.26),vec3(.16,.012,.02),vec3(.55,.3,.26),
   vec3(.5,.46,.38),vec3(.03,.032,.036),vec3(.1,.105,.12),vec3(.16,.06,.025),vec3(.02,.022,.025),vec3(.05));
 const vec4 PM_RS[20]=vec4[20](vec4(.6,.5,0,0),vec4(.4,.75,0,0),vec4(.45,.45,.12,.8),vec4(.3,.55,.08,0),vec4(.3,.6,.8,0),vec4(.65,.35,0,0),
@@ -650,15 +664,27 @@ PelMat pelMat(float m,vec3 p,vec3 n){
   r.rough*=mix(1.,1.3-.6*wet,k.w);
   r.alb*=mix(1.,1.15-.35*wet,k.w*step(1.5,m)*step(m,2.5));             // 羽毛湿了偏暗
   r.metal=(id==11||id==16)?1.:(id==15?.75:(id==18?.3:0.));
-  if(id==1){ float st=smoothstep(.6,.85,noise3(p*vec3(70.,5.,70.)+vec3(0.,PG.time*.6,0.))); r.rough-=st*.12; }   // 风衣雨痕
-  else if(id==3){ r.alb=mix(r.alb,vec3(.5,.24,.11),smoothstep(.45,.5,hp.z)*.7); r.alb=mix(r.alb,vec3(.55,.38,.27),smoothstep(-.05,-.09,hp.y)*.3); }
+  if(id==1){
+    float st=smoothstep(.5,.82,noise3(p*vec3(70.,5.,70.)+vec3(0.,PG.time*.6,0.)));
+    r.rough=clamp(r.rough-.14*st,.19,.53); r.spec=.44+.26*st;
+    r.alb*=.86+.32*st;
+  }
+  else if(id==3){
+    // 沿喙脊走向刻槽。用头部坐标消除抬头时沟纹在表面滑动的问题。
+    float ridge=hp.y+.1765*(hp.z-.075);
+    float groove=sin(1500.*(ridge+.38*abs(hp.x))+2.4*g2);
+    r.alb*=.98+.065*groove;
+    r.alb=mix(r.alb,vec3(.44,.26,.125),smoothstep(.466,.505,hp.z)*.65);
+    r.n=normalize(n+bt*(.085*groove+.15*(g1-.5)));
+    r.rough=.19+.105*g2; r.sss=0.; r.spec=.52;
+  }
   else if(id==4){ if(PG.gun>.5&&PG.gun<1.6){ float gs=length((hp-vec3(0.,-.13,.25)).yz*vec2(1.,.45))-.045; r.alb*=mix(.3,1.,smoothstep(-.01,.02,gs)); } }
   else if(id==5){ r.rough-=.3*sat(n.y)*wet; }
   else if(id==6){ r.tng=normalize(cross(n,vec3(0.,1.,0.))+vec3(0.,1e-4,0.)); }
   else if(id==7){                                                       // 生物眼：琥珀虹膜 #FF9A3C + 黑瞳
     vec3 h=hp-vec3(-PEL_EYE_C.x,PEL_EYE_C.yz); float rr=length(h.yz-vec2(0.,.004));
-    r.alb=mix(vec3(1.,.33,.045)*.75,vec3(.005),smoothstep(.0042,.0036,rr)); r.alb=mix(r.alb,vec3(.02,.01,.005),smoothstep(.007,.009,rr));
-    r.emi=vec3(1.,.36,.05)*.25*PG.bioEye*smoothstep(.0075,.0045,rr)*smoothstep(.0036,.0042,rr);
+    r.alb=mix(vec3(.005),vec3(1.,.33,.045)*.75,smoothstep(.0036,.0042,rr)); r.alb=mix(r.alb,vec3(.02,.01,.005),smoothstep(.007,.009,rr));
+    r.emi=vec3(1.,.36,.05)*.25*PG.bioEye*(1.-smoothstep(.0045,.0075,rr))*smoothstep(.0036,.0042,rr);
   }
   else if(id==8){                                                       // 义眼：红核 + 9 叶光圈（中景）；8.1+ 表圈
     vec3 e=(hp-PEL_EYE_C)*pelEyeBasisH(); vec3 ir=pelIris(e.xy,PG);
@@ -683,29 +709,26 @@ PelMat pelMatEye(float m,vec3 p,vec3 n){
     r.emi=pelEyeFaceEmi(e.xy,PG);
     vec3 ir=pelIris(e.xy,PG);
     if(PG.macro<.5){ float bl=ir.y*step(length(e.xy),.0112); r.alb=mix(r.alb,vec3(.5,.52,.55),bl); r.metal=bl; r.rough=mix(.15,.32,bl); }
-    else r.emi*=step(e.z,.004);
+    else r.emi*=.26*step(e.z,.004);
   }else if(m<8.15){     // 黄铜刻度环 + 外壳：刻字「司辰 · 回收单元 P-07」
-    vec3 e=pgEye(p);
-    float rr=length(e.xy), a=atan(e.y,e.x);
+    float rr=length(e.xy), a=atan(e.y,e.x+1e-10);
     r.alb=vec3(.78,.55,.26)*(.8+.2*noise3(e*3000.)); r.metal=1.; r.rough=.26; r.spec=1.;
     float eng=0.;
 #ifdef T_PEL_TAG
-    float ca=.17, a0=2.62+ca*10.5;
-    vec2 tq=vec2(mod(a0-a,TAU)/ca,(rr-.0115)/.0021);
+    vec2 tq=pelEngraving(e.xy);
     eng=txt(tq,T_PEL_TAG).x;
 #endif
-    float tk=smoothstep(.00007,.00002,abs(fract(a/(TAU/60.)+.5)-.5)*TAU/60.*rr)*step(.0139,rr);
+    float tk=(1.-smoothstep(.00002,.00007,abs(fract(a/(TAU/60.)+.5)-.5)*TAU/60.*rr))*step(.0139,rr);
     eng=max(eng,tk);
     r.alb*=1.-.75*eng; r.rough+=eng*.4;
-    r.emi=vec3(1.,.09,.04)*PG.eyeGlow*.06*smoothstep(.0118,.0108,rr);
+    r.emi=vec3(1.,.09,.04)*PG.eyeGlow*.06*(1.-smoothstep(.0108,.0118,rr));
   }else if(m<8.25){     // 钛叶片：机加工纹 + 细划痕；内侧被红光照亮
-    vec3 e=pgEye(p);
     vec3 ir=pelIris(e.xy,PG);
-    float mach=sin(ir.x*900.+length(e.xy)*2.e4)*.5+.5;
+    float mach=sin(ir.x*18.+length(e.xy)*1.7e4)*.5+.5;
     float scr=smoothstep(.985,1.,noise3(vec3(e.xy*vec2(4000.,300.),ir.x*7.)));
     r.alb=vec3(.46,.47,.5)*(.82+.12*mach+.2*scr)*(.8+.2*ir.x); r.metal=1.; r.rough=.24+.1*mach; r.spec=1.;
     r.n=normalize(n+bt*(mach-.5)*.08);
-    r.emi=pelEyeFaceEmi(e.xy,PG)*.35;
+    r.emi=pelEyeFaceEmi(e.xy,PG)*.31+vec3(1.,.06,.02)*PG.eyeGlow*(.04+.4*smoothstep(.9,1.,ir.x));
   }else if(m<8.35){     // 角膜（玻璃）
     r.alb=vec3(0.); r.rough=.02; r.spec=1.;
   }else if(m<8.45){     // 雨珠（水）
@@ -728,10 +751,13 @@ vec3 pelLight(PelMat m,vec3 rd,vec3 l,vec3 lc){
   float back=sat(dot(rd,l));
   float b2=back*back; vec3 tr=m.alb*w*b2*b2*(.25+.75*(1.-ndv)*(1.-ndv))*1.4;     // 薄处透光（喉囊）
   float rim=pow(max(1.-ndv,1e-4),4.)*back*back*sat(ndl+.6)*(.3+.7*m.spec);      // 逆光轮廓（湿表面的亮边）
-  return lc*(m.alb*(1.-m.metal)*dif*sssc+tr+sc*(spe*m.spec*(1.-m.rough*.7)*fr+rim*.5));
+  // 骨质上喙接收周围的漫反射补光，镜面高光仍保留灯色。橙粉喉囊保留透射。
+  float bone=smoothstep(.24,.46,min(m.alb.b,m.alb.g))*(1.-sat(8.*w))*(1.-m.metal);
+  vec3 diffuse=mix(lc,vec3(dot(lc,vec3(.3,.55,.15))),bone*.74);
+  return diffuse*m.alb*(1.-m.metal)*dif*sssc+lc*(tr+sc*(spe*m.spec*(1.-m.rough*.7)*fr+rim*.5));
 }
 vec3 pelPointLight(PelMat m,vec3 p,vec3 rd,vec3 lp,vec3 col){
-  vec3 l=lp-p; float d2=dot(l,l); l*=inversesqrt(d2); return pelLight(m,rd,l,col/(1.+d2));
+  vec3 l=lp-p; float d2=dot(l,l); l*=inversesqrt(max(d2,1e-10)); return pelLight(m,rd,l,col/(1.+d2));
 }
 vec3 pelAmbient(PelMat m,vec3 rd,vec3 sky,vec3 gnd){
   vec3 amb=mix(gnd,sky,m.n.y*.5+.5);
