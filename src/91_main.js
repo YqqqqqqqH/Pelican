@@ -136,6 +136,12 @@ function renderScene(s, lt, gt, rt) {
 /* ---------- 一帧 ---------- */
 let pixBudget = +(QS.get('px') || 0) || 640 * 360 * 1.6;   // 内部渲染像素预算（自适应）
 let frameNo = 0, lastShot = null;
+function depthOfField(src, dst, P) {
+  target(dst);
+  const D = PP.dof;
+  gl.useProgram(D.prog); bindTex(D, 'uS', 0, src.tex);
+  u2f(D, 'uRes', RT.w, RT.h); u1f(D, 'uFocus', P.focus); u1f(D, 'uAper', P.aperture); u1f(D, 'uMaxCoc', P.maxCoc); draw();
+}
 function renderFrame(gt) {
   const { shot: s, lt } = locate(gt);
   const cam = shotCam(s, lt);
@@ -147,8 +153,23 @@ function renderFrame(gt) {
   const cut = lastShot !== s || RT.fresh; lastShot = s; RT.fresh = false;
   // 1. 场景（叠化转场时，上一个镜头继续往后渲染并与本镜头混合）
   const dis = s.tin && s.tin.type === 'dissolve' && lt < s.tin.dur && s.index > 0 ? SHOTS[s.index - 1] : null;
-  if (dis) { renderScene(dis, dis.dur + lt, gt, RT.h1); renderScene(s, lt, gt, RT.h0); target(RT.scene); const M = PP.mix; gl.useProgram(M.prog); bindTex(M, 'uA', 0, RT.h1.tex); bindTex(M, 'uB', 1, RT.h0.tex); u1f(M, 'uK', smooth(lt / s.tin.dur)); draw(); P.trail = 0; }
-  else renderScene(s, lt, gt, RT.scene);
+  const drop = dis && s.tin.drop && s.tin.drop(dis);
+  if (!drop) RT.frozen = null;
+  if (dis) {
+    if (!drop) renderScene(dis, dis.dur + lt, gt, RT.h1);
+    else if (RT.frozen !== dis) {
+      // 只在进入转场（含直接跳转、分辨率改变）时取一次带景深的末帧。
+      const prev = postParams(dis, dis.dur, shotCam(dis, dis.dur));
+      const blur = prev.aperture > 0 && FLOAT;
+      renderScene(dis, dis.dur, dis.t1, blur ? RT.scene : RT.h1);
+      if (blur) depthOfField(RT.scene, RT.h1, prev);
+      RT.frozen = dis;
+    }
+    renderScene(s, lt, gt, RT.h0); target(RT.scene);
+    const M = PP.mix;
+    gl.useProgram(M.prog); bindTex(M, 'uA', 0, RT.h1.tex); bindTex(M, 'uB', 1, RT.h0.tex);
+    u3f(M, 'uDrop', drop || [0, 0, 0]); u1f(M, 'uK', smooth(lt / s.tin.dur)); draw(); P.trail = 0;
+  } else renderScene(s, lt, gt, RT.scene);
   let cur = RT.scene;
   // 2. 光轨残影
   if (P.trail > 0 && !cut) {
@@ -161,8 +182,7 @@ function renderFrame(gt) {
   }
   // 3. 景深
   if (P.aperture > 0 && FLOAT) {
-    target(RT.dof); const D = PP.dof; gl.useProgram(D.prog); bindTex(D, 'uS', 0, cur.tex);
-    u2f(D, 'uRes', RT.w, RT.h); u1f(D, 'uFocus', P.focus); u1f(D, 'uAper', P.aperture); u1f(D, 'uMaxCoc', P.maxCoc); draw(); cur = RT.dof;
+    depthOfField(cur, RT.dof, P); cur = RT.dof;
   }
   // 4. 泛光
   const B = RT.down;

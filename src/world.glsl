@@ -1,5 +1,5 @@
 // =====================================================================
-// world.glsl — 澜港共享世界（由「世界」代理维护，其他镜头只读）  v3（电影质感 + 编译瘦身版）
+// world.glsl — 澜港共享世界 v4（近景 / 航拍两套着色，共用几何与时刻表）
 // 龙脊立交 / 楼群峡谷(解析 DDA) / 窗光 / 霓虹招牌 / 桥面车流 / 钠灯 / 银河线列车 / 司辰之眼 / 鹈鹕快递全息
 // / 探照灯 / 天空云底闪电 / 大气雾 / 低空雾片 / 3D 雨丝 / 2D 天际线环境
 // =====================================================================
@@ -9,7 +9,8 @@
 // 【龙脊常量】第 k 层(k=1..9) ↔ 环序号 i=k-1(0..8)。外圈高、内圈低（碗形），第 9 层最外最高、载银河线。
 //   环中心线半径 ljRingR(i)=LJ_R0+LJ_DR*i = 34,53.5,…,190；桥面顶高 ljRingH(i)=LJ_H0+LJ_DH*i = 8,12.6,…,44.8
 //   环桥面半宽 LJ_HW=6.5（4 车道，车道中心 u=r-R=±1.6、±4.7；u<0 两道白前灯流、u>0 两道红尾灯流）
-//   第 9 层(i=8)更宽：车道 u∈[-6.5,2.5] + 中隔墙 u=2.5 + 银河线道床 u∈[2.5,14.5]；轨道中心 LJ_TRACK_R=200.5，轨面 LJ_TRACK_Y=44.8
+//   第 9 层(i=8)更宽：四车道中心改为 .55*u-2，中隔墙 u=2.5，外侧为银河线道床。轨道中心 LJ_TRACK_R=200.5，轨面 LJ_TRACK_Y=44.8
+//   带顶廊道角度 [LJ_GAL_A0,LJ_GAL_A1]=[1.25,2.67]。环面在匝道交汇处随坡起伏（JS 用 LJ.deckH(i,a,u)）。
 //   匝道 j(0..8)：中心线方位角 ljRampA(j,r)=LJ_RAMP_A0 + j*2π/9 + LJ_RAMP_K*(r-LJ_R0)（从第1层到第9层共扭转 LJ_RAMP_TW=0.95 弧度）
 //     LJ_RAMP_A0=-π/2：匝道 0 在第 1 层中心线处的方位角（S03 末帧 9 叶片 ↔ S04 首帧 9 匝道对齐用）。
 //     匝道桥面高 ljRampH(r)=LJ_H0+(r-LJ_R0)*LJ_SLOPE（穿过每层中心线时与该层等高），半宽 LJ_RAMP_HW=4.5（2 车道 u=±2.1）
@@ -21,47 +22,51 @@
 //     f=0.4 一根完整桥墩，断口下一根停建的半截桥墩（到 22m，顶上竖向钢筋）。
 //   楼群：规则街区格 WC_CELL=44（格中心 (id+.5)*44），街宽≈WC_ST=11（每栋楼退线随机）；每格 1~2 个盒子（裙楼+塔楼 或 双楼）
 //     格中心距圆心 < WC_R0=262 不建楼（立交空地，地面环路 r≈228）；楼高 ≤ WC_HMAX=240；城市半径 WC_RMAX=1500（再远是 2D 天际线）
-//   司辰之眼：竖直全息平面，中心 W_EYE_C=(135.1,125,210.4)（方位角 1.0、r=250，在断桥后方），法线 W_EYE_N（朝立交圆心），半径 W_EYE_RAD=52；标语「司辰 · 守护每一滴雨」在其下方
-//   鹈鹕快递全息广告：中心 W_AD_C=(-36.9,62,-243.2) / 法线 W_AD_N / 半尺寸 W_AD_SZ=(24,12)
+//   司辰之眼：竖直全息平面，中心 W_EYE_C=(135.1,139,210.4)（方位角 1.0、r=250，在断桥后方），法线 W_EYE_N（朝立交圆心），半径 W_EYE_RAD=52；标语「司辰 · 守护每一滴雨」在其下方
+//   鹈鹕快递全息广告：中心 W_AD_C=(-36.9,62,-243.2) / 法线 W_AD_N / 半尺寸 W_AD_SZ=(38,20)
 //   列车：8 节，车长 LJ_CAR_L=17.5，节距 LJ_CAR_P=18.6；W_TRAIN=车头方位角，车厢 k=0(车头)…7(车尾)排在车头后方（a 更小）
 //     车厢局部坐标（wTrainLocal）：x 沿行驶方向(车厢中心为0) y 自轨面向上 z 径向向外；车顶 y≈4.0；
 //     第 7 节 = k 6，车顶 AI 机柜中心局部 (LJ_CAB_X=-1.5, 4.62, 0)，检修舱盖局部 (3.6, 4.0, 0)；受电弓在第 2、6 节 (-1,4,0)
 // 【全局状态】mainImage 开头调用 wSetup(时间, 闪电0..1.6, 断电半径(<0 不断电), 细节0..1)，之后可再改：
 //   W_T 世界时间（招牌/全息/云/雨）  W_CART 车流时间（默认=W_T；S05 子弹时间传慢放时间；S11 冻结车流就把它停住）
 //   W_FLASH 闪电（1=过曝级，冷白方向光 W_LDIR 照亮混凝土骨架）  W_OUTR 断电波半径 m（S11；<0 不断电）
-//   W_DET 细节（1 全；<.5 去掉护栏/灯杆/钢筋/受电弓等小件，给远景/S05 背景）
-//   W_STYLE 0 城市 / 1 芯片（S10：同一几何，金属/铜导线材质、无雾无天空）  W_TRAIN 车头方位角（默认 ljTrainA(t)）  W_EMERG 列车应急灯 0..1（S11）
+//   W_DET 几何细节：>.3 护栏，>.4 详细车体及车顶设备，>.5 灯杆、断口钢筋和铁牌等。航拍用 .36，近景用 1。
+//   W_STYLE 0 城市 / 1 芯片（wShade 换金属材质，wAerialShade 只切换桥面和车灯；wSky 和雾密度归零，纯芯片画面自行跳过 wMist、wGlows）
+//   W_TRAIN 车头方位角（默认 ljTrainA(t)，30m/s；S02 通过 iP 传入 LJ.S02_TRAIN(t)，出廊时 56m/s）
+//   W_EMERG 列车应急灯 0..1。S11 设 W_OUTR 后还需独立控制 W_EYE、W_EMERG；W_OUTR>=0 会关闭探照灯。
 //   W_EYE vec4(开合0..1, 故障撕裂0..1, CRT关机0..1, 亮度)  W_PIX 每米距离对应的像素角（wSetup 按 iCamLens/分辨率自动算；足迹 fp=W_PIX*距离）
 //   W_FOG 雾密度倍数（默认 1）
 // 【求交（推荐）】WHit h = wTrace(ro, rd, tmax, steps)：一次调用 = 地面平面 + 楼群(解析 DDA，精确、便宜) + 立交/断桥/巨柱/列车(SDF，包围圆柱内步进)
-//   h.t 距离（未命中 = tmax、h.m<0）  h.m 材质  h.n 法线。steps：立交 SDF 步数上限（主光线 90~110，反射 30~40）
-//   自己的物体（角色、自行车）：自己步进后与 h.t 比较取近者。编译最省的写法见 S02.js（主光线+反射放在同一个 ZERO 弹射循环里，wTrace/wShade 各出现一次）
-// 【几何 SDF，返回 vec2(距离, 材质ID)】自己组合 map() 时用：
+//   h.t 距离（未命中 = tmax、h.m<0）  h.m 材质  h.n 法线。steps：立交步数上限（S02 用 80，命中后另取 4 次法线样本，合计最多 170）
+//   自己的物体（角色、自行车）：自己步进后与 h.t 比较取近者。天空输出深度 1e3。
+// 【几何 SDF】自己组合 map() 时用。ljMap、wTrainMap、wMap 返回 vec2(距离, 材质ID)。
 //   ljMap(p)   立交+匝道+巨柱+断桥。材质 20 环桥面(含护栏/箱梁/桥墩/灯杆) 21 匝道 23 巨柱 24 断桥 25 钢筋 26 锈铁牌
 //   wTrainMap(p) 列车。材质 40 车体 42 车顶设备/受电弓 43 AI 机柜          wMap(p) = ljMap ∪ wTrainMap（不含楼群）
-//   wCitySDF(p) 楼群 SDF（材质 31；近景需要和自己物体统一步进时用；一般用 wTrace 里的解析楼群）。地面 = 平面 y=0，材质 30
-//   ljBound(p) 立交包围体距离（早退用）  wNormal(p) = wMap 的法线
+//   float wCitySDF(p) 仅返回楼群距离（自组 map 时赋材质 31；一般用 wTrace 里的解析楼群）。地面 = 平面 y=0，材质 30
+//   float ljBound(p) 立交包围体距离（早退用）  vec3 wNormal(p) = wMap 的法线
 //   ljInfo(p) → vec4(层号 i 或匝道号 j, 弧长 s(米), 横向 u(米), 类型 0 环/1 匝道/2 断桥)：自定义材质用（S10 换皮可自己写材质）
 //   wTrainLocal(p) → vec4(车厢局部 x,y,z, 车厢号 k)
-// 【着色】WSurf s = wShade(p, n, rd, 材质, fp)；s.col = 已含光照+自发光的颜色；
+// 【着色】两条路径均返回线性 HDR，另合成 wAtmos 和 wGlows。p=ro+rd*h.t，fp=W_PIX*h.t。
+//   航拍：vec3 col = wAerialShade(p,n,rd,h.m,fp)，单次求交，内含湿桥面车灯拖影和列车倒影，见 S02.js。
+//   近景：WSurf s = wShade(p,n,rd,h.m,fp)；s.col = 已含光照+自发光的颜色；
 //   s.refl = 湿面镜面反射权重（已含菲涅尔）。>0.04 时做一次反射弹射：方向 reflect(rd, s.rn)，弹射结果乘 s.refl
 //   wShade 内已含：最近一盏钠灯/路灯的漫反射 + 湿面高光拖影、桥面/街道车流车灯与溢光、窗光、招牌文字、司辰之眼红光、闪电。
 // 【解析发光（零步数，按 depth 遮挡，直接加到颜色上）】
 //   wGlows(ro,rd,depth) = 司辰之眼 + 鹈鹕快递广告 + 探照灯柱 + 列车前灯 + 钠灯灯头 —— 一次调用全包（编译最省）
 //   单项：wEye wAd wBeams wTrainGlow wLampGlow (ro,rd,depth)；wEyeTex(uv∈[-1,1]², vec4 同 W_EYE, t) 9 叶光圈 2D 纹理本体
-//   wLanes(lk, lI, p, fp, out spill)：车道车灯（lk 0 环/1 匝道，lI=ljInfo(p)）；wLane(...) 单车道公式（与 JS LJ.cars 同一公式）
+//   wLanes(lk, lI, p, fp, out spill)：lk 0 环/1 匝道用 lI=ljInfo(p)，2 街道/3 地面环路的 lI 见函数注释。spill 是 vec3。
+//   wLane(s,du,C,dir,spd,seed,fp) → vec2(灯光,溢光)，单车道位置与 JS LJ.cars 同公式，s 沿车道、du 横向、C 周长（<=0 不循环）。
 //   wTrafficDeck(ljInfo(p), p, fp, out spill) = 桥面车灯（S10 换色可用）；常量 W_HEADC / W_TAILC 车灯颜色强度
 // 【大气/环境】
 //   wAtmos(ro,rd,t) → vec4(雾内散射(已乘 1-透射), 透射率)：col = col*a.a + a.rgb（雨雾钢蓝打底、低处峡谷被街灯/霓虹染色、立交钠灯暖晕、司辰之眼泛红、闪电冷白）
-//   wFogT(ro,rd,t) 只要透射率（便宜）
+//   wFogOD(ro,rd,t) 光学厚度；wFogT(ro,rd,t) 透射率 exp(-光学厚度)
 //   wSky(ro,rd) 夜空 + 被城市光污染染成脏橙色的 fbm 云底(y=W_CLOUDY=720) + 闪电；wSkyGrad(rd) 无云便宜版；wSkyline(rd) 2D 远景天际线 vec4(颜色,覆盖)；
 //   wEnv(ro,rd) = 天空+天际线（反射/折射兜底，便宜；S01 雨滴里的倒置城市、S03 积水、S12 对岸可用）
 //   wMist(col,ro,rd,depth) 两层低空雾片（y=305/215，高空镜头穿云用）
 //   wRain(ro,rd,depth) → float 3D 雨丝覆盖度（相机附近竖直雨丝，俯视时正确地汇聚向天底）；col += cov*(雨色)
 //   wPower(r,id) 断电因子（1 有电 / 0 断电；r=到立交圆心水平距离，id∈[0,1) 元素随机数；与 JS LJ.power 同公式）
-// 【编译/性能约定】所有含 map 的循环用 ZERO；wTrace()/wShade() 在镜头源码里各只出现一次（照 S02.js 的弹射循环写）。
-//   远景：雾吞细节；高空射线由 wTrace 内部解析跳到 y=WC_HMAX 再进楼群；楼群是解析 DDA（无 SDF 步数）。
-//   S02（全部功能）在 Intel 核显上：编译约 2s、640×360 约 25~30ms。只用几何不用 wShade 的镜头编译约 1s。
+// 【编译/性能约定】含 map 的循环从 ZERO 开始。需要反射时，把主光线与反射放在同一弹射循环里（见 _example.js 的结构），
+//   wTrace 和着色函数各保留一个调用点。楼群走解析 DDA，跳过立交净空区和 WC_HMAX 以上的空间。实测数据见 HANDOFF.md。
 // =====================================================================
 
 // ---------------------------------------------------------------- 常量
@@ -74,17 +79,17 @@ const float LJ_TRACK_R=200.5, LJ_TRACK_Y=44.8;
 const float LJ_PILLAR_R=11., LJ_PILLAR_H=96.;
 const float LJ_B10_A0=.97, LJ_B10_SPAN=.7, LJ_B10_A1=LJ_B10_A0+LJ_B10_SPAN, LJ_B10_RE=161., LJ_B10_Y=76.;
 const float LJ_RMAX=207.;
-const float LJ_GAL_A0=1.25, LJ_GAL_A1=3.0;           // 第 9 层外侧银河线廊道（带顶的混凝土箱廊，方位角范围）
+const float LJ_GAL_A0=1.25, LJ_GAL_A1=2.67;          // 第 9 层外侧银河线廊道（带顶的混凝土箱廊，方位角范围）
 const float LJ_CAR_L=17.5, LJ_CAR_P=18.6, LJ_CAB_X=-1.5;
 const float LJ_LANE_SP=16., LJ_OCC=.36, LJ_LAMP_SP=32.;
 const float WC_CELL=44., WC_ST=11., WC_R0=262., WC_RMAX=1500., WC_HMAX=240.;
 const float W_CLOUDY=720.;
-const vec3  W_EYE_C=vec3(135.1,125.0,210.4);
+const vec3  W_EYE_C=vec3(135.1,139.0,210.4);
 const vec3  W_EYE_N=vec3(-0.5403,0.,-0.8415);
 const float W_EYE_RAD=52.;
 const vec3  W_AD_C=vec3(-36.9,62.,-243.2);
 const vec3  W_AD_N=vec3(.1499,0.,.9887);
-const vec2  W_AD_SZ=vec2(24.,12.);
+const vec2  W_AD_SZ=vec2(38.,20.);
 const vec3  W_LDIR=vec3(-.30,.90,.32);       // 闪电主方向（云中）
 
 // ---------------------------------------------------------------- 全局状态
@@ -137,20 +142,20 @@ float ljRing(float i,float r,float a,float y,float rn){
   float uw=i<.5?max(u,0.):(i>7.5?min(u,0.):u);
   float v=y-H-uw*LJ_SLOPE*jw;
   vec2 q=vec2(u-uc,v);
-  float d=sdBox2(q+vec2(0.,.45),vec2(hw,.45));
+  float d=max(abs(q.x)-hw,abs(q.y+.45)-.45);
   float gy=q.y+1.95;                                            // 梯形箱梁
   d=min(d,max(abs(q.x)-hw*.55-gy*.32,abs(gy)-1.05)*.9);
-  if(W_DET>.3&&v>-.5&&v<10.){
-    float pr=sdBox2(vec2(abs(q.x)-hw+.22,q.y-.52),vec2(.22,.52));
-    pr=max(pr,LJ_RAMP_HW+.8-abs(rn));                           // 匝道交汇处护栏断开
+  if(W_DET>.3){
+    float pr=max(abs(abs(q.x)-hw+.24)-.24,abs(q.y-.55)-.55);
+    if((i>.5||q.x>0.)&&(i<7.5||q.x<0.)) pr=max(pr,LJ_RAMP_HW+.8-abs(rn));
     if(i>7.5){
       float da=mod(a-LJ_B10_A0+PI,TAU)-PI;
-      pr=max(pr,-q.x-step(-.03,da)*step(da,.16)*1e3);           // 断桥分岔处内侧护栏断开
+      if(q.x<0.) pr=max(pr,min(da+.03,.16-da)*R);             // 仅在断桥分岔处断开内侧护栏
       pr=min(pr,sdBox2(vec2(q.x+1.5,q.y-.45),vec2(.2,.45)));    // 车道与道床之间的中隔墙
     }
     d=min(d,pr);
-    if(W_DET>.5){                                               // 钠灯杆（内外交替，每 32m）+ 伸向路中的灯臂
-      float sR=a*R; float k=floor(sR/LJ_LAMP_SP+.5); float side=mod(k,2.)<.5?1.:-1.;
+    if(W_DET>.5&&v>-.5&&v<10.){                                 // 钠灯杆（内外交替，每 32m）+ 伸向路中的灯臂
+      float sR=mod(a,TAU)*R; float k=floor(sR/LJ_LAMP_SP+.5); float side=mod(k,2.)<.5?1.:-1.;
       float dl=(sR-k*LJ_LAMP_SP)*r/R;
       float ux=q.x*side-(hw-.45);
       float pole=length(vec2(ux,dl))-.13; pole=max(pole,abs(v-4.6)-4.6);
@@ -168,8 +173,8 @@ float ljRing(float i,float r,float a,float y,float rn){
   float N=floor(TAU*R/32.); float k=floor(a*N/TAU+.5); float al=(a-k*TAU/N)*r;
   float top=H-3.;
   float px=i>7.5?abs(q.x)-6.:q.x;
-  float col=max(sdBox2(vec2(px,al),vec2(1.15,.95))-.35,y-top);
-  float cap=sdBox(vec3(q.x,y-top+.55,al),vec3(hw*.78,.55,1.25));
+  float col=max(max(abs(px)-1.5,abs(al)-1.3),y-top);
+  float cap=max(max(abs(q.x)-hw*.78,abs(y-top+.55)-.55),abs(al)-1.25);
   return min(d,min(col,cap));
 }
 float ljRamp(float r,float y,vec4 rl){
@@ -178,7 +183,7 @@ float ljRamp(float r,float y,vec4 rl){
   vec2 q=vec2(rl.x,v);
   float d=sdBox2(q+vec2(0.,.4),vec2(LJ_RAMP_HW,.4));
   float gy=q.y+1.35; d=min(d,max(abs(q.x)-LJ_RAMP_HW*.5-gy*.3,abs(gy)-.6)*.85);
-  if(W_DET>.3&&v>-.5&&v<2.){
+  if(W_DET>.3){
     float fi=(r-LJ_R0)/LJ_DR; float ur=abs(fi-floor(fi+.5))*LJ_DR;
     float pr=sdBox2(vec2(abs(q.x)-LJ_RAMP_HW+.2,q.y-.5),vec2(.2,.5));
     d=min(d,max(pr,LJ_HW+.6-ur));
@@ -188,9 +193,9 @@ float ljRamp(float r,float y,vec4 rl){
 float ljPillar(vec3 p,float r){
   float y=p.y;
   float R=LJ_PILLAR_R+4.5*smoothstep(LJ_PILLAR_H-20.,LJ_PILLAR_H-4.,y)+1.8*smoothstep(9.,0.,y);
-  float an=atan(p.z,p.x+1e-6);
-  R+=.4*abs(sin(an*12.))*step(y,LJ_PILLAR_H-20.);              // 竖向凹槽（龙鳞肋）
+  if(W_DET>.5) R+=.4*abs(sin(ljAz(p)*12.))*step(y,LJ_PILLAR_H-20.);
   float d=max(r-R,y-LJ_PILLAR_H);
+  if(W_DET<=.5) return d;
   d+=.45*smoothstep(.42,.5,abs(fract(y*.125)-.5))*step(y,LJ_PILLAR_H-21.);
   d=min(d,sdBox(p-vec3(0.,LJ_PILLAR_H+2.4,0.),vec3(4.8,2.4,4.8)));          // 顶部设备舱
   d=min(d,sdCylY(p-vec3(0.,LJ_PILLAR_H+10.,0.),6.,.3));                     // 天线桅杆
@@ -213,7 +218,7 @@ float ljB10(vec3 p,float r,float a,out float mo){
   float gy=v+1.6; d=min(d,max(abs(u)-3.1-gy*.35,abs(gy)-1.1)*.85);
   if(W_DET>.3) d=min(d,sdBox2(vec2(abs(u)-4.8,v-.5),vec2(.2,.5)));
   float along=(f-1.)*LJ_B10_SPAN*r;                               // 断口处为 0，桥上为负
-  float jag=.55*sin(u*2.1+1.3)+.35*sin(v*6.3+u*4.7)+.25*sin(u*9.7);
+  float jag=W_DET>.5?.55*sin(u*2.1+1.3)+.35*sin(v*6.3+u*4.7)+.25*sin(u*9.7):0.;
   d=max(d,along+jag*.6);
   d=max(d,-f*LJ_B10_SPAN*r-1.);
   d*=.75;
@@ -243,7 +248,9 @@ float ljBound(vec3 p){ return max(length(p.xz)-LJ_RMAX,p.y-LJ_PILLAR_H-17.); }
 vec2 ljMap(vec3 p){
   float r=length(p.xz);
   float dp=ljPillar(p,r);
-  float bd=max(r-LJ_RMAX,p.y-LJ_B10_Y-12.);
+  // 空中过渡到道路包围体前只需测试巨柱和断桥。最近环的径向截断不能限制高空步长。
+  float bd=max(r-LJ_RMAX,p.y-LJ_H8-10.);
+  bd=min(bd,max(max(LJ_B10_RE-10.-r,r-LJ_R8-5.),max(-p.z,p.y-LJ_B10_Y-3.)));
   if(bd>4.) return dp<bd?vec2(dp,23.):vec2(bd,20.);
   float a=ljAz(p);
   vec4 rl=ljRampLocal(r,a);
@@ -276,13 +283,15 @@ struct WB{ vec4 A; vec4 B; float hA; float hB; vec4 h; float ok; };   // A/B=(�
 WB wcBld(vec2 id){
   WB b;
   vec2 c=(id+.5)*WC_CELL;
-  b.h=vec4(hash12(id*1.37+.5),hash12(id*2.11+17.3),hash12(id*.73+41.9),hash12(id*3.17+7.7));
+  // 整格共用一组固定噪声。点采样确保 DDA、SDF 与同一立面上的像素拿到相同的布局。
+  b.h=texelFetch(iNoise,ivec2(id+128.)&255,0);
   float rc=length(c);
   float near=1.-smoothstep(280.,1100.,rc);
   b.ok=step(WC_R0,rc)*step(rc,WC_RMAX)*step(.05,b.h.z);
-  float H=14.+pow(b.h.x,1.7)*(40.+150.*near)+near*(18.+40.*b.h.y)+step(.92,b.h.w)*near*70.;
+  float H=14.+pow(max(b.h.x,1e-6),1.7)*(40.+150.*near)+near*(18.+40.*b.h.y)+step(.92,b.h.w)*near*70.;
   vec2 ec=W_EYE_C.xz-W_EYE_N.xz*34.;                                  // 司辰之眼背后的塔楼
   if(max(abs(c.x-ec.x),abs(c.y-ec.y))<WC_CELL*.5){ H=W_EYE_C.y+W_EYE_RAD+46.; b.ok=1.; b.h.w=.2; }
+  else if(length(c-W_EYE_C.xz)<76.) H=min(H,43.);                       // 两侧只留裙楼，给全息平面留净空
   vec2 ac=W_AD_C.xz-W_AD_N.xz*30.;                                    // 广告楼
   if(max(abs(c.x-ac.x),abs(c.y-ac.y))<WC_CELL*.5){ H=W_AD_C.y+W_AD_SZ.y+30.; b.ok=1.; b.h.w=.3; }
   H=min(H,WC_HMAX-6.);
@@ -297,13 +306,10 @@ WB wcBld(vec2 id){
   }else{
     float sp=mix(.38,.62,b.h.y);
     float hb=H*mix(.3,.85,fract(b.h.z*9.1));
-    if(fract(b.h.z*3.7)>.5){
-      float x0=co.x-hs.x, x1=co.x+hs.x, xm=mix(x0,x1,sp);
-      b.A=vec4((x0+xm-1.)*.5,co.y,(xm-1.-x0)*.5,hs.y); b.B=vec4((xm+1.+x1)*.5,co.y,(x1-xm-1.)*.5,hs.y*mix(.7,1.,b.h.x));
-    }else{
-      float z0=co.y-hs.y, z1=co.y+hs.y, zm=mix(z0,z1,sp);
-      b.A=vec4(co.x,(z0+zm-1.)*.5,hs.x,(zm-1.-z0)*.5); b.B=vec4(co.x,(zm+1.+z1)*.5,hs.x*mix(.7,1.,b.h.x),(z1-zm-1.)*.5);
-    }
+    vec2 axis=fract(b.h.z*3.7)>.5?vec2(1.,0.):vec2(0.,1.);
+    vec2 shrinkA=axis*(hs*(1.-sp)+.5), shrinkB=axis*(hs*sp+.5);
+    b.A=vec4(co-shrinkA,hs-shrinkA);
+    b.B=vec4(co+shrinkB,(hs-shrinkB)*mix(vec2(mix(.7,1.,b.h.x)),vec2(1.),axis));
     b.hA=H; b.hB=hb;
   }
   return b;
@@ -325,6 +331,11 @@ float wCityTrace(vec3 ro,vec3 rd,float tmax,out vec3 n){
   if(t>tmax) return 1e9;
   vec3 rdd=rd; rdd=mix(rdd,vec3(1e-5),step(abs(rdd),vec3(1e-5)));
   vec3 ird=1./rdd;
+  // 立交内侧没有楼。跳过到街区内边界之前的整段（格中心到角 < 32 m）。
+  float radius=WC_R0-32.;
+  float a=dot(rd.xz,rd.xz), b=dot(ro.xz,rd.xz), c=dot(ro.xz,ro.xz)-radius*radius;
+  if(c<0.) t=max(t,(sqrt(max(b*b-a*c,0.))-b)/max(a,1e-8));
+  if(t>=tmax) return 1e9;
   vec2 p=ro.xz+rd.xz*t;
   vec2 cell=floor(p/WC_CELL);
   vec2 st=sign(rdd.xz);
@@ -383,9 +394,19 @@ vec2 wTrainMap(vec3 p){
   float x=(mod(W_TRAIN-a+PI,TAU)-PI)*LJ_TRACK_R;
   float bx=max(-x-3.,x-8.*LJ_CAR_P-1.);
   if(bx>3.) return vec2(max(bd,bx*.9),40.);
-  vec4 L=wTrainLocal(p); vec3 q=L.xyz; float k=L.w;
+  float k=clamp(floor(x/LJ_CAR_P),0.,7.);
+  vec3 q=vec3((k+.5)*LJ_CAR_P-x,p.y-LJ_TRACK_Y,r-LJ_TRACK_R);
   float hx=LJ_CAR_L*.5;
   vec3 bq=q-vec3(0.,2.5,0.);
+  if(W_DET<=.4){
+    // 航拍只保留圆鼻、车厢接缝和底盘，车顶肋条留给车顶机位。
+    float end=max(-x,x-8.*LJ_CAR_P);
+    vec3 shell=vec3(end-.34,abs(bq.y)-1.48,abs(q.z)-1.43);
+    float body=length(max(shell+1.14,0.))-1.14;
+    if(end<-2.) body=max(body,abs(q.x)-hx);
+    float under=max(abs(q.x)-hx+1.,max(abs(q.y-.65)-.55,abs(q.z)-1.16));
+    return vec2(min(body,under),40.);
+  }
   bq.z*=1.+.06*smoothstep(.4,-1.2,bq.y);                               // 车体下部内收
   float body=sdRoundBox(bq,vec3(hx,1.45,1.42),.62);
   if(k<.5) body=smin(max(body,q.x-hx+3.),sdEllipsoid(q-vec3(hx-3.,2.35,0.),vec3(3.9,1.55,1.44)),.7);    // 圆鼻
@@ -451,8 +472,8 @@ WHit wTrace(vec3 ro,vec3 rd,float tmax,int steps){
       if(k>=0) e=.5773*(2.*vec3(float(((k+3)>>1)&1),float((k>>1)&1),float(k&1))-1.);
       vec2 h=wMap((k<0?ro+rd*t:ph)+e*.02);
       if(k>=0){ nn+=e*h.x; k++; if(k>3) break; continue; }
-      if(h.x<W_PIX*t*.35+.004){ hm=h.y; ph=ro+rd*t; k=0; continue; }
-      t+=h.x; if(t>te||i>=steps) break;
+      if(h.x<min(.32,W_PIX*t*.19)+.004){ hm=h.y; ph=ro+rd*t; k=0; continue; }
+      t+=h.x; if(t>te||i+1>=steps) break;
     }
     if(hm>0.){ H.t=t; H.m=hm; H.n=nn/max(length(nn),1e-9); }
   }
@@ -471,22 +492,36 @@ vec2 wLane(float s,float du,float C,float dir,float spd,float seed,float fp){
   float h=wHash(nm,seed);
   float on=step(LJ_OCC,h);
   float dx=(fx-sp*(.2+.6*fract(h*13.7)))*dir;                  // >0 在车灯前方，<0 在车后方
-  float bw=max(.28,fp*.6);
-  float tl=5.+spd*.4;                                             // 拖尾长度（米）
-  float head=exp(-dx*dx/(bw*bw));
-  float trail=smoothstep(-tl,-tl*.4,dx)*smoothstep(bw*.5,-bw,dx);
-  float lw=max(.1,fp*.4);
-  float e=abs(du)-.7;
-  float lat=exp(-e*e/(lw*lw))*min(1.,.1/lw*2.4);
-  float near=on*(head*.85+trail*.3)*lat;
-  float flow=.25+1.5*smoothstep(.25,.75,noise2(vec2(x/90.,seed*.37)));   // 远看：车流成团流动
-  float mean=(1.-LJ_OCC)*(bw*1.77+tl*.22)/sp*lat*flow;
-  float L=mix(near,mean,smoothstep(sp*.1,sp*.45,fp))+mean*.4;
-  float spill=on*exp(-dx*dx/10.-du*du/3.);
-  spill=mix(spill,(1.-LJ_OCC)*5.6/sp*exp(-du*du/3.)*flow,smoothstep(sp*.2,sp*.6,fp));
-  return vec2(L,spill);
+  // 单个亮头向车后衰减，远处合并双灯，避免八条等宽的亚像素平行线。
+  float far=smoothstep(.18,1.35,fp);
+  float w=.14+.55*far, e=abs(du)-.66*(1.-far);
+  float lat=exp(-e*e/(w*w));
+  float tail=dx/max(.35+fp, -sign(dx)*(.23*spd+1.));
+  float light=on*exp(-tail*tail)*(.48-.21*far+1.15*exp(-dx*dx/(.13+fp*fp)));
+  light*=smoothstep(.0,1.35,min(fx,sp-fx));
+  float flow=noise2(vec2(x*.021,seed*2.6));
+  light=mix(light,.06+.46*flow*flow,.67*far);
+  return vec2(lat*light,exp(-du*du*.65)*(.42*light+.038*flow));
 }
-const vec3 W_HEADC=vec3(1.,.86,.66)*2.8, W_TAILC=vec3(1.,.05,.022)*2.6;
+const vec3 W_HEADC=vec3(.85,.94,1.)*2.8, W_TAILC=vec3(1.,.025,.009)*3.2;
+// 环/匝道共用的车道坐标。航拍由横坐标直接求车道号，近景仍可叠加相邻车道。
+void wDeckCoords(vec4 info,float lane,out float s,out float du,out float C,out float dir,out float spd,out float seed){
+  bool ramp=info.w>.5;
+  float i=info.x, R=ljRingR(i);
+  float lu=(lane<1.5?-1.:1.)*(lane==0.||lane==3.?4.7:1.6);
+  if(i>7.5) lu=lu*.55-2.;
+  if(ramp) lu=lane<.5?-2.1:2.1;
+  dir=lane<(ramp?.5:1.5)?-1.:1.;
+  seed=ramp?100.+i*2.+lane:i*4.+lane;
+  spd=(ramp?12.:14.)+(ramp?6.:8.)*wHash(seed,77.);
+  s=ramp?info.y:info.y/R*(R+lu);
+  du=info.z-lu;
+  C=ramp?0.:TAU*(R+lu);
+}
+vec3 wLaneColor(float dir){
+  if(W_STYLE>.5) return dir<0.?vec3(.05,2.5,3.):vec3(3.,.06,1.2);
+  return dir<0.?W_HEADC:W_TAILC;
+}
 // 一组车道车灯（wShade 内部只有这一个调用点）。lk：0 环桥面 4 道 / 1 匝道 2 道 / 2 街道 2 道 / 3 地面环路 2 道
 // lI：环/匝道 = ljInfo(p)；街道 = vec4(到街心距离 dd.xy, 格 id.xy)；环路 = vec4(r-228,0,0,0)。spill 输出路面溢光颜色
 vec3 wLanes(float lk,vec4 lI,vec3 p,float fp,out vec3 spill){
@@ -495,13 +530,8 @@ vec3 wLanes(float lk,vec4 lI,vec3 p,float fp,out vec3 spill){
     float fl=float(l);
     if(lk>.5&&l>1) break;
     float s_,du,C,dir,spd,seed;
-    if(lk<.5){                                                           // 环
-      float i=lI.x, R=ljRingR(i);
-      float lu=(fl<1.5?-1.:1.)*(fl==0.||fl==3.?4.7:1.6); if(i>7.5) lu=lu*.55-2.;
-      dir=fl<1.5?-1.:1.; seed=i*4.+fl; spd=14.+8.*wHash(seed,77.); C=TAU*(R+lu); s_=lI.y/R*(R+lu); du=lI.z-lu;
-    }else if(lk<1.5){                                                    // 匝道
-      float lu=fl<.5?-2.1:2.1; dir=fl<.5?-1.:1.;
-      seed=100.+lI.x*2.+fl; spd=12.+6.*wHash(seed,77.); C=0.; s_=lI.y; du=lI.z-lu;
+    if(lk<1.5){
+      wDeckCoords(vec4(lI.xyz,lk),fl,s_,du,C,dir,spd,seed);
     }else if(lk<2.5){                                                    // 街道：横街/竖街
       vec2 qq=p.xz-(lI.zw+.5)*WC_CELL;
       float sg=fl<.5?step(0.,qq.y):step(0.,qq.x); dir=sg>.5?1.:-1.;
@@ -512,11 +542,14 @@ vec3 wLanes(float lk,vec4 lI,vec3 p,float fp,out vec3 spill){
       float lu=fl<.5?-2.5:2.5; dir=fl<.5?-1.:1.;
       s_=(atan(p.z,p.x)+PI)*(228.+lu); du=lI.x-lu; C=TAU*(228.+lu); spd=15.; seed=800.+fl;
     }
-    vec2 b2=wLane(s_,du,C,dir,spd,seed,fp); vec3 lc=dir<0.?W_HEADC:W_TAILC; tr+=b2.x*lc; spill+=b2.y*lc;
+    if(abs(du)>3.2) continue;
+    vec2 b2=wLane(s_,du,C,dir,spd,seed,fp);
+    vec3 lc=wLaneColor(dir);
+    tr+=b2.x*lc; spill+=b2.y*lc;
   }
   float r=length(p.xz);
   float pw=lk<1.5?wPower(r,fract(lI.x*.37+.11+lk*.5)):wPower(r,.6);
-  if(lk>.5&&lk<1.5){ float L=(LJ_R8-LJ_R0)*1.2; pw*=smoothstep(4.,12.,lI.y)*smoothstep(L+8.,L-8.,lI.y); }
+  if(lk>.5&&lk<1.5){ float L=ljRampLocal(LJ_R8,0.).y; pw*=smoothstep(4.,12.,lI.y)*(1.-smoothstep(L-12.,L-4.,lI.y)); }
   spill*=pw;
   return tr*pw;
 }
@@ -532,18 +565,23 @@ vec3 wSkyGrad(vec3 rd){                       // 便宜的天空渐变（无云�
   vec3 c=mix(vec3(.07,.045,.04),vec3(.006,.009,.018),smoothstep(-.05,.45,rd.y))*pw;
   return (c+W_FLASH*vec3(.55,.6,.8)*sat(rd.y*2.+.3))*(1.-W_STYLE);
 }
+float wCloud(vec2 uv){
+  float n=0., w=.55;
+  for(int k=ZERO;k<4;k++){ n+=w*noise2(uv); uv=mat2(1.6,1.2,-1.2,1.6)*uv; w*=.5; }
+  return n;
+}
 // 夜空 + 被城市光污染染成脏橙色的 fbm 云底(y=W_CLOUDY) + 闪电照亮云层
 vec3 wSky(vec3 ro,vec3 rd){
   float e=rd.y;
   float pw=W_OUTR<0.?1.:.3;
-  vec3 c=mix(vec3(.05,.035,.035),vec3(.006,.009,.018),smoothstep(-.05,.45,e))*pw;
+  vec3 c=mix(vec3(.041,.061,.098),vec3(.006,.009,.018),smoothstep(-.05,.45,e))*pw;
   if(e>0.){
     float tc=(W_CLOUDY-ro.y)/max(e,.01);
     vec2 cp=ro.xz+rd.xz*tc;
-    float cl=fbm2(cp*.0012+vec2(W_T*.007,W_T*.003));
-    float cov=smoothstep(.25,.7,cl);
+    float cl=wCloud(cp*.0012+vec2(W_T*.007,W_T*.003));
+    float cov=smoothstep(.22,.62,cl);
     float glow=exp(-length(cp)*.0004);
-    vec3 under=mix(vec3(.05,.035,.035),vec3(.2,.095,.045),glow)*(.4+.9*glow);   // 脏橙云底
+    vec3 under=mix(vec3(.085,.046,.039),vec3(.29,.115,.045),glow)*(.7+.9*glow);
     float fade=exp(-tc*.00016)*smoothstep(0.,.08,e);
     c=mix(c,under*(.4+.8*cl)*pw,cov*fade);
     c+=W_FLASH*(.35+3.*cov*cl*cl)*fade*vec3(.6,.66,.95)*1.5;                   // 闪电：云层内部被照亮
@@ -577,9 +615,10 @@ vec3 wEnv(vec3 ro,vec3 rd){
   return c;
 }
 float wFogOD(vec3 ro,vec3 rd,float t){
-  float dens=.0034*W_FOG*(1.-W_STYLE), hf=1./110.;
+  float dens=.0044*W_FOG*(1.-W_STYLE), hf=1./145.;
   float ry=abs(rd.y)<1e-4?1e-4:rd.y;
-  return max(dens/hf*exp(-ro.y*hf)*(1.-exp(-t*ry*hf))/ry,0.);
+  float farFog=.0018*max(t-220.,0.)*(1.-W_STYLE)*W_FOG;
+  return max(dens/hf*exp(-ro.y*hf)*(1.-exp(-t*ry*hf))/ry,0.)+farFog;
 }
 float wFogT(vec3 ro,vec3 rd,float t){ return exp(-wFogOD(ro,rd,t)); }
 // 大气（指数高度雾）：vec4(内散射色（已乘 1-透射率）, 透射率)。col = col*a.a + a.rgb
@@ -589,16 +628,15 @@ vec4 wAtmos(vec3 ro,vec3 rd,float t){
   vec3 pm=ro+rd*min(t,1800.)*.55;
   float ym=max(pm.y,0.), rm=length(pm.xz);
   float nz=noise2(pm.xz*.0035+vec2(W_T*.01,0.));
-  vec3 low=mix(vec3(.04,.04,.052),vec3(.07,.025,.065),smoothstep(.5,.78,nz));
-  low=mix(low,vec3(.02,.055,.075),smoothstep(.62,.85,1.-nz)*.6);
-  low+=vec3(.05,.026,.009)*exp(-max(rm-150.,0.)*.01);                   // 立交钠灯暖晕
-  vec3 mid=vec3(.02,.034,.055), high=vec3(.009,.016,.03);                // 雨雾钢蓝
-  vec3 c=mix(low,mid,smoothstep(4.,110.,ym));
-  c=mix(c,high,smoothstep(160.,480.,ym));
+  vec3 low=mix(vec3(.009,.038,.073),vec3(.058,.025,.064),smoothstep(.56,.87,nz));
+  low+=vec3(.027,.013,.004)*exp(-max(rm-150.,0.)*.012);
+  vec3 c=mix(low,vec3(.011,.042,.088),smoothstep(20.,140.,ym));
+  // 楼顶之间能看到城市光污染照亮的云底，俯视时深谷仍保留钢蓝色。
+  c+=vec3(.17,.058,.014)*smoothstep(100.,186.,ym)*smoothstep(150.,320.,rm)*(.18+nz);
   vec3 de=pm-W_EYE_C;
-  c+=vec3(.5,.02,.02)*W_EYE.w*(1.-W_EYE.z)*.12*exp(-dot(de,de)*.00003);   // 司辰之眼把雾染红
+  c+=vec3(.5,.02,.02)*W_EYE.w*(1.-W_EYE.z)*.065*exp(-dot(de,de)*.00004);
   c*=W_OUTR<0.?1.:mix(.25,1.,wPower(rm,.7));
-  c+=W_FLASH*vec3(.4,.45,.62)*.12;
+  c+=W_FLASH*vec3(.4,.54,.83)*(.05+.42*smoothstep(70.,170.,rm));
   return vec4(c*(1.-T),T);
 }
 
@@ -657,10 +695,136 @@ vec3 wAmbient(vec3 p,vec3 n,float occ){
 }
 // 司辰之眼的红光照在附近楼面/桥面上
 vec3 wEyeLight(vec3 p,vec3 n){
-  vec3 l=W_EYE_C-p; float d2=dot(l,l); l*=inversesqrt(d2);
+  vec3 l=W_EYE_C-p; float d2=dot(l,l); l*=inversesqrt(max(d2,1e-6));
   float w=sat(dot(n,l)*.6+.4)*sat(dot(-l,W_EYE_N)*3.+.5);
   return vec3(1.,.06,.035)*w*W_EYE.w*(1.-smoothstep(.55,.95,W_EYE.z))*2000./(d2+1600.);
 }
+// 航拍材质。一次命中后用道路坐标解析积水、灯池、车流和列车窗光，省去反射弹射。
+// 使用命中格的 id 取立面特征，不在每个材质分支里重新生成楼群几何。
+vec3 wAerialShade(vec3 p,vec3 n,vec3 rd,float m,float fp){
+  float r=length(p.xz), f=W_FLASH;
+  float wet=noise2(p.xz*.37+p.y*.07);
+  float grime=noise2(p.xz*1.27+p.y*.09);
+  float pw=wPower(r,fract(floor(r/18.)*.37));
+  float up=sat(n.y), glint=fresnel(n,rd,.045);
+  vec3 amber=vec3(1.,.395,.105);
+  vec3 lit=vec3(.022,.044,.078)*(.35+.65*up)+f*vec3(.75,.88,1.12)*(.06+1.58*sat(dot(n,W_LDIR)));
+  vec3 c=lit*(.25+.4*wet+.95*grime)*.18;
+  if(m==31.){
+    vec2 cell=floor(p.xz/WC_CELL);
+    vec3 h=texelFetch(iNoise,ivec2(cell+128.)&255,0).xyz;
+    vec2 right=vec2(n.z,-n.x);
+    float u=dot(p.xz,right);
+    if(n.y<.5){
+      vec2 g=vec2(u/(1.65+h.z),p.y/3.45);
+      vec3 pane=texelFetch(iNoise,ivec2(floor(g)+h.xy*80.)&255,0).rgb;
+      vec2 rim=abs(fract(g)-.5);
+      float win=step(.92-.22*h.y,pane.r)*(1.-smoothstep(.18,.415,max(rim.x,rim.y)));
+      float floorLit=.16+.84*step(.32,fract(floor(g.y)*.3819+h.z*5.3));
+      c+=pw*mix(vec3(1.,.47,.16),vec3(.28,.6,1.),pane.b)*mix(win*(.1+pane.g)*floorLit,.033,smoothstep(.55,2.3,fp));
+      c+=pw*vec3(.008,.017,.024)*step(.95,fract(g.y))*step(.35,h.x);
+      c+=pw*vec3(.012,.053,.095)*step(.87,h.y)*smoothstep(.76,1.,fract(p.y*.14));
+      float side=fract(h.y*9.+n.x*.23+n.z*.73);
+      float ch=4.+4.*h.z;
+      vec2 q=vec2((u-dot((cell+.5)*WC_CELL,right))/ch+.5,(p.y-28.-87.*h.x)/ch);
+      if(side>.57&&abs(q.x-.5)<.72){
+        vec2 sl=h.z<.35?vec2(T_W_YITI):h.z<.6?vec2(T_W_DAYA):h.z<.82?vec2(T_W_RAMEN):vec2(T_W_LONGJI);
+        vec2 signTex=wGlyphAt(q,sl,1.);
+        c+=wNeonCol(h.y)*pw*(signTex.x*2.2+signTex.y*.65+.018)*step(-sl.y,q.y)*step(q.y,0.);
+      }
+    }else{
+      c+=step(.93,h.y)*pw*vec3(1.,.04,.01)*exp(-dot(p.xz-(cell+.5)*WC_CELL,p.xz-(cell+.5)*WC_CELL)*.1);
+    }
+    return c*(1.-.8*smoothstep(0.,.9,f)*step(.6,up));
+  }
+  if(m==30.){
+    vec2 d=abs(fract(p.xz/WC_CELL+.5)-.5)*WC_CELL;
+    float strip=min(abs(r-228.),min(d.x,d.y));
+    float light=noise2(p.xz*.058);
+    return c*.05+pw*mix(amber,vec3(.08,.51,1.),step(.55,light))*(.012+.6*wet*light*light)*exp(-strip*.86)*smoothstep(212.,243.,r);
+  }
+  if(m>=40.){
+    vec4 l=wTrainLocal(p);
+    float band=step(abs(l.y-1.74),.14);
+    vec3 car=mix(vec3(.52,.5,.43),amber,band)*(.075+lit)*(.55+.45*wet);
+    float driver=step(7.72,l.x)*step(l.w,.5);
+    float pane=fract(l.x/1.65+.1);
+    float win=step(abs(l.y-2.62),.49)*step(.24,pane)*step(abs(l.x),7.9);
+    float power=mix(.85+.25*sin(floor(l.x/1.65+.1)*2.+l.w),step(.85,fract(l.x/2.3)),W_EMERG);
+    car*=1.-.84*driver*step(abs(l.y-2.87),.45);
+    car+=driver*step(abs(l.y-3.49),.13)*step(abs(l.z),.66)*vec3(.65,.22,.025);
+    car+=driver*step(abs(l.y-1.56),.25)*step(.66,abs(l.z))*vec3(.19,.12,.07);
+    car+=vec3(.023,.041,.061)*step(1.35,l.y)*step(l.y,1.57);
+    car*=1.-.48*step(abs(abs(l.x)-4.7),.64);
+    car=mix(car,vec3(.022,.033,.049)*(.6+grime)*(.45+.55*step(.08,fract(l.x*1.1))),up);
+    // 窗框横档、车内明暗和湿金属盖板的掠射高光。
+    win*=1.-.69*step(abs(l.y-2.85),.038);
+    win*=.53+.5*noise2(vec2(l.x*1.9,l.w*9.7))+.27*step(.5,pane);
+    car+=vec3(.1,.17,.24)*glint*(.14+grime)*up;
+    return car+vec3(1.,.49,.125)*win*power*(1.-driver)*1.55;
+  }
+  if(m==23.){
+    float a=ljAz(p);
+    vec2 uv=vec2(.5-(mod(a+PI*.25,PI*.5)-PI*.25)*1.2,(p.y-72.)/9.);
+    vec2 g=wGlyphAt(uv,vec2(T_W_LONGJI),1.);
+    float band=step(.96,fract(p.y/12.))*step(p.y,74.);
+    float cap=step(94.,p.y)*(.06+step(.93,fract(a*9./TAU+r*.07))*2.8);
+    return (c+vec3(.008,.019,.031))*(.72+.43*sin(a*24.))+pw*(amber*band*.14+vec3(1.,.035,.22)*(g.x*1.2+g.y*.48+cap));
+  }
+  if(m==24.) return c*(.38-.32*sat(f))+step(75.94,p.y)*vec3(.018,.022,.028)*grime;
+  bool ramp=m==21.;
+  float i=clamp(floor((r-LJ_R0)/LJ_DR+.5),0.,8.);
+  float a=ljAz(p);
+  vec4 rl=ljRampLocal(r,a);
+  vec4 info=ramp?vec4(rl.zyx,1.):vec4(i,mod(a,TAU)*ljRingR(i),r-ljRingR(i),0.);
+  float u=info.z, s=info.y;
+  bool top=!ramp&&i>7.5;
+  float y=ramp?ljRampH(r):ljRingH(info.x);
+  // 第九层加宽后桥面中心外移 4m。光池与 wLampGlow 的灯头共用这个中心。
+  float hw=top?10.5:(ramp?LJ_RAMP_HW:LJ_HW), crossU=u-(top?4.:0.);
+  float edge=hw-abs(crossU);
+  vec2 lamp=wLampNear(s,hw,ramp?16.:0.);
+  float pool=exp(-lamp.x*lamp.x*.026-abs(crossU-lamp.y)*.26)*pw;
+  vec3 lc=ramp?vec3(.45,.67,1.):amber;
+  float joint=abs(fract(s/31.+.5)-.5)*31.;
+  float wall=p.y-y;
+  if(n.y<.62||edge<.48||wall>1.75||wall<-1.85||(top&&abs(u-2.5)<.22)){
+    float lip=step(.86,wall)*step(wall,1.31);
+    float end=step(abs(wall-.36),.12)*step(joint,.34);
+    c+=vec3(.018,.044,.067)*(.23+grime)*(.35+.68*up+lip);
+    c*=1.-.64*step(wall,-.84);
+    return c+lc*(pool*(.035+.16*up+.32*lip)+end*pw*.68);
+  }
+  float puddle=noise2(vec2(s*.34,u*1.8))*grime;
+  float seam=smoothstep(.045,.16+fp*.26,joint);
+  c=(lit*(.08+.08*wet)+glint*vec3(.02,.052,.10)*(.2+1.8*puddle)+lc*pool*(.12+.33*puddle))*seam;
+  c+=vec3(.043,.063,.075)*step(joint,.26)*seam*wet;
+  c+=vec3(.09,.14,.16)*step(abs(u+(top?2.:0.)),.12)*step(.45,fract(s/7.))*wet;
+  if(top&&u>2.3){
+    float x=(mod(W_TRAIN-a+PI,TAU)-PI)*LJ_TRACK_R;
+    float z=r-LJ_TRACK_R;
+    float beam=exp(-abs(x)*.084-z*z*.32)*(1.-smoothstep(-2.,.6,x));
+    float rail=1.-smoothstep(.044,.12+fp*.38,abs(abs(z)-.75));
+    c+=vec3(.18,.22,.29)*rail*(.2+wet);
+    // 以道床为镜面，在车窗中线高度取反射点。沿径向展宽模拟积水中的破碎高光。
+    vec3 q=p+rd*(2.62/max(-rd.y,.09));
+    float rain=noise2(vec2(s*2.,u*7.)+W_T*1.4);
+    float wx=(mod(W_TRAIN-ljAz(q)+PI,TAU)-PI)*LJ_TRACK_R+(rain-.5)*1.12;
+    float line=step(.2,wx)*step(wx,8.*LJ_CAR_P)*exp(-abs(length(q.xz)-LJ_TRACK_R-1.36)*.72);
+    float win=smoothstep(.16,.32,fract((.5*LJ_CAR_P-mod(wx,LJ_CAR_P))/1.65+.1));
+    vec3 refl=vec3(1.,.86,.62)*beam*(.4+rail)+amber*line*(.26+win);
+    return c+(1.-W_EMERG)*refl*(.035+puddle*rain*3.8);
+  }
+  float lane=ramp?step(0.,u):clamp(floor((top?(u+2.)/.55:u)/3.15)+2.,0.,3.);
+  float along,du,C,dir,spd,seed;
+  wDeckCoords(info,lane,along,du,C,dir,spd,seed);
+  vec2 l=wLane(along,du,C,dir,spd,seed,fp);
+  vec3 lights=wLaneColor(dir)*pw;
+  vec3 road=c+lights*(l.x*(.75+.36*wet)+l.y*(.085+.88*puddle));
+  road+=lc*pool*glint*(.1+.9*grime);
+  return W_STYLE>.5?lights*l.x+vec3(.45,.19,.08)*(.3+glint+up*.4):road;
+}
+
 // 写法说明（编译时间）：各材质分支只“登记”参数（反照率/粗糙度/湿度/自发光/一盏最近点光源/文字/车道），
 // 文字采样、车道车灯、点光源、环境光在分支之后各只调用一次。
 WSurf wShade(vec3 p,vec3 n,vec3 rd,float m,float fp){
@@ -686,7 +850,7 @@ WSurf wShade(vec3 p,vec3 n,vec3 rd,float m,float fp){
       float band=smoothstep(.43,.5,abs(fract(p.y*.125)-.5))*step(p.y,LJ_PILLAR_H-21.);
       emi+=vec3(1.,.42,.12)*band*.9*(.5+.5*abs(sin(an*12.)));
       float sect=floor(an/(PI*.5)+.5);
-      tP=vec2((an-sect*PI*.5)*LJ_PILLAR_R/9.+.5,(p.y-72.)/9.); tSL=vec2(T_W_LONGJI); tV=1.;
+      tP=vec2(.5-(an-sect*PI*.5)*LJ_PILLAR_R/9.,(p.y-72.)/9.); tSL=vec2(T_W_LONGJI); tV=1.;
       tE=vec3(1.,.06,.28)*(.85+.15*step(.08,hash11(floor(W_T*9.)+sect)));
       if(p.y>LJ_PILLAR_H-.5&&n.y>.5){                                    // 顶面：司辰 9 叶徽标（红色 LED）
         vec2 uv=p.xz/14.;
@@ -727,7 +891,7 @@ WSurf wShade(vec3 p,vec3 n,vec3 rd,float m,float fp){
       LC*=b10?0.:wPower(r,fract((s-ln.x)*.011+inf.x*.3));
       if(top9&&u>1.6&&p.y>deckY+.6){
         // ---- 银河线廊道：顶板/侧墙（混凝土 + 雨水流痕），顶板天窗在列车经过时透出暖光
-        float ax=(mod(W_TRAIN-ljAz(p)+PI,TAU)-PI)*LJ_TRACK_R;
+        float ax=(mod(W_TRAIN-a+PI,TAU)-PI)*LJ_TRACK_R;
         float slit=smoothstep(.6+fp,.4,abs(fract(s/7.)-.5)*7.)*step(abs(u-8.5),4.)*step(.5,n.y);
         emi+=vec3(1.,.58,.25)*slit*step(-2.,ax)*step(ax,8.*LJ_CAR_P+2.)*2.2*(1.-W_EMERG);
         alb=mix(alb,vec3(.03),slit*.8); wet=.3*step(.5,n.y); rough=.5;
@@ -737,7 +901,8 @@ WSurf wShade(vec3 p,vec3 n,vec3 rd,float m,float fp){
         alb=vec3(asph,asph*.97,asph*.95);
         float aal=.08+fp*.5;
         bool bed=top9&&u>2.3;
-        float ruts=exp(-pow(abs(abs(u)-3.15)-2.4,2.)*3.)+exp(-pow(abs(abs(u)-3.15)-.8,2.)*3.);
+        vec2 rut=abs(abs(u)-3.15)-vec2(2.4,.8);
+        float ruts=dot(exp(-rut*rut*3.),vec2(1.));
         float puddle=smoothstep(.5,.72,noise2(p.xz*.09+inf.x*3.)*.65+noise2(p.xz*.6)*.35);
         if(bed){
           // 第 9 层银河线道床：碎石 + 枕木 + 钢轨
@@ -768,7 +933,7 @@ WSurf wShade(vec3 p,vec3 n,vec3 rd,float m,float fp){
         // 列车车窗在第 9 层上的暖色光带 + 车头灯照亮前方道床
         if(top9){
           vec4 TL=wTrainLocal(p);
-          float ax=(mod(W_TRAIN-ljAz(p)+PI,TAU)-PI)*LJ_TRACK_R;
+          float ax=(mod(W_TRAIN-a+PI,TAU)-PI)*LJ_TRACK_R;
           lit+=vec3(1.,.55,.22)*step(-1.,ax)*step(ax,8.*LJ_CAR_P)*2.4/(1.+TL.z*TL.z*.25)*(1.-W_EMERG);
           lit+=vec3(1.,.93,.82)*step(ax,0.)*exp(ax*.03)*exp(-TL.z*TL.z*.15)*5.*(1.-W_EMERG*.7);
           if(ax<0.&&ax>-260.){ LP=ljPolar(W_TRAIN+.4/LJ_TRACK_R,LJ_TRACK_R,LJ_TRACK_Y+1.5); LC=vec3(1.,.93,.82)*900.*(1.-W_EMERG*.7); }   // 车头灯成为最近点光源（湿道床上的长倒影）
@@ -829,7 +994,7 @@ WSurf wShade(vec3 p,vec3 n,vec3 rd,float m,float fp){
       float pwb=wPower(r,bh.x);
       if(abs(n.y)<.6){
         bool nx=abs(n.x)>.5;
-        float sg=nx?sign(n.x):-sign(n.z);
+        float sg=nx?-sign(n.x):sign(n.z);
         float fu=(nx?p.z:p.x)*sg;
         float hwid=nx?bx.w:bx.z;
         float fc=(nx?q2.y:q2.x)*sg;                                          // 立面中心为 0
@@ -924,15 +1089,15 @@ WSurf wShade(vec3 p,vec3 n,vec3 rd,float m,float fp){
   // ---- 延迟：车道车灯（一个调用点）
   if(lk>=0.){ vec3 spl; emi+=wLanes(lk,lI,p,fp,spl); lit+=spl*lkG; }
   // ---- 光照合成：环境 + 司辰之眼 + 局部光 + 最近点光源（漫反射 + 湿面高光拖影）
-  S.rn=normalize(n+rn);
+  S.rn=(n+rn)/max(length(n+rn),1e-6);
   vec3 amb=wAmbient(p,n,occ);
   vec3 eye=wEyeLight(p,n);
   vec3 l=LP-p; float d2=dot(l,l)+1.; l*=inversesqrt(d2);
   vec3 Li=LC/d2;
   vec3 col=alb*(amb+lit+eye+Li*sat(dot(n,l)));
   float sh=2./(rough*rough+.004);
-  vec3 hv=normalize(l-rd);
-  col+=Li*pow(max(dot(S.rn,hv),0.),min(sh,800.))*(sh+8.)*.04*mix(.04,1.,wet)*fresnel(S.rn,rd,.04)*2.;
+  vec3 hv=(l-rd)/max(length(l-rd),1e-6);
+  col+=Li*pow(max(dot(S.rn,hv),1e-6),min(sh,800.))*(sh+8.)*.04*mix(.04,1.,wet)*fresnel(S.rn,rd,.04)*2.;
   col+=fresnel(n,rd,.04)*(1.-rough)*.3*wSkyGrad(reflect(rd,n));
   col+=emi;
   S.refl=wet*fresnel(S.rn,rd,.03)*(1.-rough*.6);
@@ -995,7 +1160,7 @@ vec3 wEye(vec3 ro,vec3 rd,float depth){
   vec2 uv=hh.xy/W_EYE_RAD;
   if(abs(uv.x)>1.3||uv.y<-1.65||uv.y>1.1) return vec3(0);
   vec3 c=wEyeTex(uv,W_EYE,W_T);
-  vec2 tp=(hh.xy-vec2(-W_EYE_RAD*1.0,-W_EYE_RAD*1.45))/(W_EYE_RAD*.2);    // 标语：司辰 · 守护每一滴雨
+  vec2 tp=(uv-vec2(-.99,-1.285))/.22;    // 紧贴眼下缘，避开断桥的投影
   vec2 g=wTxt(tp,vec2(T_W_SLOGAN));
   c+=vec3(1.,.16,.09)*(g.x*3.+g.y*.8)*W_EYE.w*(1.-smoothstep(0.,.3,W_EYE.z))*(.85+.15*sin(tp.y*20.+W_T*9.));
   return c*wFogT(ro,rd,hh.z)*sat(abs(dot(rd,W_EYE_N))*3.);
@@ -1013,16 +1178,16 @@ vec3 wAdTex(vec2 uv,float t){
   vec2 bp=hp-vec2(.17,-.02);
   float upper=max(abs(bp.y+bp.x*.12)-.045+bp.x*.08,max(-bp.x,bp.x-.55));
   vec2 lp2=bp; lp2.y+=lp2.x*open*.7;
-  float pouch=max(length((lp2-vec2(.26,-.1))*vec2(1.,1.6-open*.6))-.2-open*.08,-lp2.y);
+  float pouch=max(length((lp2-vec2(.26,-.1))*vec2(1.,1.6-open*.6))-.2-open*.08,lp2.y);
   pouch=max(pouch,max(-lp2.x,lp2.x-.55));
   float pel=min(min(head,upper),pouch);
   col+=C1*smoothstep(.02,0.,abs(pel))*2.2+C1*.15*step(pel,0.);
   col+=C1*3.*smoothstep(.03,.0,length(hp-vec2(.06,.08)));
-  float px=mix(.4,-.25,smoothstep(.1,.6,cyc)); float py=.05+.12*sin(cyc*PI);
+  float px=mix(.28,-.27,smoothstep(.1,.6,cyc)); float py=.0+.055*sin(cyc*PI);
   vec2 bq=uv-vec2(px,py); float box=max(abs(bq.x),abs(bq.y)*1.6)-.06;
   col+=C3*(smoothstep(.012,0.,abs(box))*2.5+step(box,0.)*.35)*step(cyc,.62);
-  bool row2=uv.y<-.05;
-  vec2 g=wTxt(row2?(uv-vec2(-.18,-.32))/.13:(uv-vec2(-.25,.1))/.18,row2?vec2(T_W_PELEX2):vec2(T_W_PELEX));
+  bool row2=uv.y<0.;
+  vec2 g=wTxt((uv-vec2(.07,row2?-.49:.09))/vec2(.22,.42),row2?vec2(T_W_PELEX2):vec2(T_W_PELEX));
   col+=(row2?C1:C2)*(g.x*3.3+g.y*.8);
   col*=.75+.25*sin(uv.y*140.-t*12.);
   return col*(.85+.15*step(.15,hash11(floor(t*10.))))*step(a.x,1.)*step(a.y,1.);
@@ -1032,7 +1197,7 @@ vec3 wAd(vec3 ro,vec3 rd,float depth){
   if(hh.z<0.||hh.z>depth) return vec3(0);
   vec2 uv=hh.xy/W_AD_SZ;
   if(abs(uv.x)>1.05||abs(uv.y)>1.05) return vec3(0);
-  return wAdTex(uv,W_T)*wFogT(ro,rd,hh.z)*wPower(length(W_AD_C.xz),.4)*sat(abs(dot(rd,W_AD_N))*3.);
+  return wAdTex(uv,W_T+1.15)*wFogT(ro,rd,hh.z)*wPower(length(W_AD_C.xz),.4)*sat(abs(dot(rd,W_AD_N))*3.);
 }
 // 探照灯柱（雨雾中的体积光，解析）：巨柱顶 2 盏 + 远处楼顶 2 盏
 vec3 wBeams(vec3 ro,vec3 rd,float depth){
@@ -1041,13 +1206,13 @@ vec3 wBeams(vec3 ro,vec3 rd,float depth){
   for(int i=ZERO;i<4;i++){
     float fi=float(i);
     vec3 O=i<2?vec3(fi<.5?9.:-9.,LJ_PILLAR_H+2.,0.):(i==2?vec3(-470.,175.,-330.):vec3(450.,190.,380.));
-    float az=W_T*(i==1?-.11:.09)+fi*2.1, tilt=.42+.14*sin(W_T*.19+fi*1.7);
+    float az=W_T*(i==1?-.11:.09)+fi*2.1, tilt=.62+.17*sin(W_T*.19+fi*1.7);
     vec3 D=vec3(cos(az)*sin(tilt),cos(tilt),sin(az)*sin(tilt));
     float len=1100.;
     float s,tr; float d=raySeg(ro,rd,O,O+D*len,s,tr);
     float w=1.+s*len*.04;
     float sn=max(sqrt(max(1.-dot(rd,D)*dot(rd,D),0.)),.25);
-    float g=exp(-d*d/(w*w))*exp(-s*2.6)*(w/sn)*.03;
+    float g=exp(-d*d/(w*w))*exp(-s*3.5)*(w/sn)*.035;
     g*=.5+.8*noise2(vec2(s*len*.03-W_T*1.3,fi*7.));
     acc+=vec3(.6,.72,1.)*g*step(tr,depth)*wFogT(ro,rd,tr);
     float tc=dot(O-ro,rd); vec3 qq=ro+rd*tc-O;                          // 灯头
@@ -1057,16 +1222,16 @@ vec3 wBeams(vec3 ro,vec3 rd,float depth){
 }
 // 列车前灯辉光（给变形光晕用的强点光源）
 vec3 wTrainGlow(vec3 ro,vec3 rd,float depth){
-  float a=W_TRAIN+.4/LJ_TRACK_R;
+  float a=W_TRAIN-.08/LJ_TRACK_R;
   vec3 tang=vec3(-sin(W_TRAIN),0.,cos(W_TRAIN));
   vec3 c=vec3(0);
   for(int k=ZERO;k<2;k++){
-    vec3 P=ljPolar(a,LJ_TRACK_R+(k==0?-.85:.85),LJ_TRACK_Y+1.5);
+    vec3 P=ljPolar(a,LJ_TRACK_R+(k==0?-.8:.8),LJ_TRACK_Y+1.56);
     float tr=dot(P-ro,rd); if(tr<0.||tr>depth+1.5) continue;
     vec3 q=ro+rd*tr-P;
     float fp=W_PIX*tr, sz=.1+fp*.8;
-    float face=pow(sat(dot(-rd,tang)*.6+.45),2.);
-    c+=vec3(1.,.95,.88)*(sz*sz/(dot(q,q)+sz*sz))*(.3/(sz*sz+.3))*face*wFogT(ro,rd,tr);
+    float face=sat(dot(-rd,tang)*.75+.32);
+    c+=vec3(1.,.95,.88)*(sz*sz/(dot(q,q)+sz*sz))*(.3/(sz*sz+.3))*face*face*wFogT(ro,rd,tr);
   }
   return c*12.*(1.-W_EMERG*.6);
 }
@@ -1100,9 +1265,9 @@ vec3 wMist(vec3 col,vec3 ro,vec3 rd,float depth){
     if(abs(rd.y)<1e-4) continue;
     float t=(y-ro.y)/rd.y; if(t<0.||t>depth) continue;
     vec2 xz=ro.xz+rd.xz*t;
-    float f=fbm2(xz*(i==0?.0042:.0058)+vec2(W_T*.012,-W_T*.008)+float(i)*7.);
-    float a=smoothstep(.5,.85,f)*.45*smoothstep(6.,80.,t)*(1.-smoothstep(1200.,2500.,t));
-    vec3 mc=mix(vec3(.025,.035,.055),vec3(.1,.06,.045),exp(-length(xz)*.0025))*(.6+.6*f);
+    float f=wCloud(xz*(i==0?.0042:.0058)+vec2(W_T*.012,-W_T*.008)+float(i)*7.);
+    float a=smoothstep(.45,.87,f)*.58*smoothstep(6.,80.,t)*(1.-smoothstep(1200.,2500.,t));
+    vec3 mc=mix(vec3(.01,.038,.083),vec3(.21,.084,.024),smoothstep(145.,370.,length(xz)))*(.6+.6*f);
     mc+=W_FLASH*vec3(.9,.95,1.2)*(.4+.6*f);
     vec3 de=vec3(xz.x,y,xz.y)-W_EYE_C;
     mc+=vec3(1.,.06,.03)*.3*exp(-dot(de,de)*.00003)*W_EYE.w*(1.-W_EYE.z);
@@ -1115,9 +1280,9 @@ float wRain(vec3 ro,vec3 rd,float depth){
   float acc=0.;
   vec3 wdir=normalize(vec3(.12,-1.,.05));
   for(int k=ZERO;k<3;k++){
-    float fk=float(k), D=3.5*pow(2.25,fk);
+    float fk=float(k), D=3.5*pow(max(2.25,1e-6),fk);
     if(D>depth) break;
-    float cell=.7*pow(1.9,fk);
+    float cell=.7*pow(max(1.9,1e-6),fk);
     vec3 P=ro+rd*D;
     vec2 id=floor(P.xz/cell);
     vec3 h=hash33(vec3(id,fk*17.+3.));

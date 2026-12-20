@@ -1,17 +1,18 @@
 /* =====================================================================
-   world.js — 澜港共享世界的 JS 侧（由「世界」代理维护，其他镜头只读）
+   world.js — 澜港共享世界的 JS 侧
    与 world.glsl 数值完全一致的常量、S02 航拍路径、列车放置、车流公式。在所有镜头之前加载。
    ---------------------------------------------------------------------
    速查（单位米，y 向上，地面 y=0，立交圆心在原点；方位角 a = atan2(z, x)；
          俯视且画面上方为 -z 时，a 增大 = 顺时针。列车、S02 相机螺旋都沿 a 增大方向 = 顺时针）
      LJ.R0 LJ.DR LJ.H0 LJ.DH LJ.HW …   常量，与 GLSL 的 LJ_* 同名同值（见 world.glsl 文件头）
      LJ.ringR(i) / LJ.ringH(i)         第 i+1 层（i=0..8）环中心线半径 / 桥面顶高
+     LJ.laneU(l, i) / LJ.deckH(i,a,u)  环上车道 l（0..3）的横向偏移 / 方位角 a、偏移 u 处计入匝道缓坡的桥面高度
      LJ.rampA(j, r) / LJ.rampH(r)      匝道 j（0..8）在半径 r 处的中心线方位角 / 桥面顶高
      LJ.polar(a, r, y)                 → [x,y,z]
      LJ.b10C(f)                        第十层断桥中心线 f∈[0,1] → [半径, 桥面顶高]；方位角 LJ.B10_A0 + f*LJ.B10_SPAN；断口 f=1
      LJ.b10Tip                         断口桥面中心点 [x,y,z]（S05 起跳点）
      ljCam(u)                          S02 航拍路径（u∈[0,1] ↔ S02 的 0..9s）→ {pos,tar,lens,roll}
-                                       S10：ljCam(min(1, t*1.6/9))（1.6 倍速重走）；S11：ljCam(1-u) 反向重走（ljCam(0) 即龙脊母构图）
+                                       S10 的 1.6 倍速段用 ljCam(段内秒数*1.6/9)，末帧和 S11 首帧都用 ljCam(0)
      ljCamOrbit(az, pitchDeg, dist, tarY, lens)  以立交圆心为目标的轨道相机（pitchDeg<90）
      LJ.trainA(t)                      默认时刻表：车头方位角（弧度）；GLSL 侧 ljTrainA(t) 同公式。各镜头可自定并经 iP 传给 W_TRAIN
      LJ.S02_TRAIN(t)                   S02 用的车头方位角（5.5s 从右侧入画）
@@ -42,10 +43,10 @@ const LJ = {
   RAMP_HW: 4.5, RAMP_A0: -1.5707963, RAMP_TW: .95,
   TRACK_R: 200.5, TRACK_Y: 44.8, PILLAR_R: 11, PILLAR_H: 96,
   B10_A0: .97, B10_SPAN: .7, B10_RE: 161, B10_Y: 76,
-  CAR_L: 17.5, CAR_P: 18.6, CAB_X: -1.5, GAL_A0: 1.25, GAL_A1: 3.0,
+  CAR_L: 17.5, CAR_P: 18.6, CAB_X: -1.5, GAL_A0: 1.25, GAL_A1: 2.67,
   CELL: 44, ST: 11, CITY_R0: 262,
-  EYE_C: [135.1, 125.0, 210.4], EYE_N: [-0.5403, 0, -0.8415], EYE_RAD: 52,
-  AD_C: [-36.9, 62, -243.2], AD_N: [.1499, 0, .9887], AD_SZ: [24, 12],
+  EYE_C: [135.1, 139.0, 210.4], EYE_N: [-0.5403, 0, -0.8415], EYE_RAD: 52,
+  AD_C: [-36.9, 62, -243.2], AD_N: [.1499, 0, .9887], AD_SZ: [38, 20],
   LANE_SP: 16, OCC: .36, LAMP_SP: 32, CITY_HMAX: 240, CITY_RMAX: 1500,
 };
 LJ.SLOPE = LJ.DH / LJ.DR; LJ.RAMP_K = LJ.RAMP_TW / (LJ.R8 - LJ.R0); LJ.B10_A1 = LJ.B10_A0 + LJ.B10_SPAN;
@@ -78,7 +79,7 @@ LJ.power = (r, id, outR, t) => {
   const x = outR - r - id * 40;
   if (x < 0) return 1;
   if (x > 14) return 0;
-  const fl = wHash(Math.floor(t * 15) + 100, Math.floor(id * 977)) > .4 ? 1 : 0;
+  const fl = wHash(Math.floor(t * 15) + 100, Math.floor(id * 977)) >= .4 ? 1 : 0;
   return fl * (1 - x / 14);
 };
 
@@ -87,7 +88,8 @@ LJ.power = (r, id, outR, t) => {
 function wLaneCars(C, dir, spd, seed, t, sMin, sMax) {
   const N = C > 0 ? Math.max(Math.floor(C / LJ.LANE_SP), 1) : 1, sp = C > 0 ? C / N : LJ.LANE_SP, res = [];
   const off = dir * spd * t;
-  const n0 = Math.floor((sMin - off) / sp) - 1, n1 = Math.floor((sMax - off) / sp) + 1;
+  // 整环只遍历一个周期。首尾多取一个车位再取模，会在 S04 的 HUD 里生成重叠框。
+  const n0 = Math.floor((sMin - off) / sp), n1 = C > 0 ? n0 + N - 1 : Math.floor((sMax - off) / sp);
   for (let n = n0; n <= n1; n++) {
     const nm = C > 0 ? ((n % N) + N) % N : n + 40000;
     const h = wHash(nm, seed);
@@ -100,15 +102,23 @@ function wLaneCars(C, dir, spd, seed, t, sMin, sMax) {
   return res;
 }
 LJ.laneU = (l, i = 0) => { const u = (l < 2 ? -1 : 1) * (l === 0 || l === 3 ? 4.7 : 1.6); return i > 7.5 ? u * .55 - 2 : u; };   // 环桥面 4 车道横向位置（u=r-R；第 9 层车道挤在内侧）
+// 与 ljRing 相同的匝道交汇缓坡，投影车灯也要随坡升降。
+LJ.deckH = (i, a, u) => {
+  const r = LJ.ringR(i) + u, period = TAU / 9;
+  const da = a - LJ.rampA(0, r);
+  const rn = (da - Math.round(da / period) * period) * r / hypot(1, LJ.RAMP_K * r);
+  const uw = i === 0 ? max(u, 0) : i === 8 ? min(u, 0) : u;
+  return LJ.ringH(i) + uw * LJ.SLOPE * (1 - sstep(LJ.RAMP_HW + 1, LJ.RAMP_HW + 16, abs(rn)));
+};
 LJ.cars = (t, filter) => {
   const out = [];
   for (let i = 0; i < 9; i++) {
-    const R = LJ.ringR(i), H = LJ.ringH(i);
+    const R = LJ.ringR(i);
     for (let l = 0; l < 4; l++) {
       const lu = LJ.laneU(l, i), dir = l < 2 ? -1 : 1, seed = i * 4 + l, spd = 14 + 8 * wHash(seed, 77);
       const Rl = R + lu, C = TAU * Rl;
       for (const s of wLaneCars(C, dir, spd, seed, t, 0, C)) {
-        const a = s / Rl, pos = LJ.polar(a, Rl, H + .7);
+        const a = s / Rl, pos = LJ.polar(a, Rl, LJ.deckH(i, a, lu) + .7);
         if (filter && !filter(pos)) continue;
         out.push({ pos, dir: vmul([-Math.sin(a), 0, Math.cos(a)], dir), col: dir < 0 ? 'W' : 'R', type: 'ring', lvl: i, lane: l });
       }
@@ -139,11 +149,11 @@ function ljCamOrbit(az, pitchDeg, dist, tarY = 20, lens = 14) {
   const pos = [Math.cos(az) * Math.cos(p) * dist, tarY + Math.sin(p) * dist, Math.sin(az) * Math.cos(p) * dist];
   return { pos, tar, lens, roll: 0 };
 }
-// S02 航拍：0s 高 400m、俯角 85° 正对立交圆心（龙脊母构图）→ 顺时针螺旋缓降、逐渐抬头 → 9s 高约 54m（第 9 层桥面上方约 9m）、
+// S02 航拍：0s 高 400m、俯角 85° 正对立交圆心（龙脊母构图）→ 顺时针螺旋缓降、逐渐抬头 → 9s 高 52m（第 9 层桥面上方 7.2m）、
 // 俯角约 10°，沿第 9 层弧线回望（左侧是碗形九层立交与巨柱，右侧是楼群峡谷），银河线列车迎面驶来。
 // u∈[0,1]（S02 里 u=t/9）。含 0.3° 级低频无人机漂移（不抖）。u 超出 [0,1] 时夹紧。
-// S10：ljCam(min(1, t*1.6/9))（1.6 倍速重走）；S11：ljCam(1-u) 反向重走（ljCam(0) 即龙脊母构图）
-const LJ_CAM = { phi0: 2.25, phi1: 3.62, alt0: 400, alt1: 54, rho1: 216, look1: -.75, lookR: 110, tarY1: 20, tarY: 26 };
+// S10 结尾和 S11 开场用 ljCam(0)。单纯倒放整条路径才用 ljCam(1-u)。
+const LJ_CAM = { phi0: 2.25, phi1: 3.62, alt0: 400, alt1: 52, rho1: 212.5, look1: -.75, lookR: 110, tarY1: 26, tarY: 26 };
 function ljCam(u) {
   u = clamp(u);
   const C = LJ_CAM;
@@ -161,11 +171,13 @@ function ljCam(u) {
   // 低频漂移（约 0.3°）
   const dy = (vnoise(u * 3.2 + 3.1) * .7 + vnoise(u * 8.1 + 8.2) * .3) * .3 * PI / 180;
   const dp = (vnoise(u * 2.7 + 13.7) * .7 + vnoise(u * 7.2 + 1.9) * .3) * .3 * PI / 180;
-  let yy = Math.atan2(d[2], d[0]) + dy, pp = Math.asin(clamp(-d[1], -1, 1)) + dp;
+  const drift = sstep(0, .12, u);   // 首帧严格指向圆心，给 S10/S11 留同一构图
+  let yy = Math.atan2(d[2], d[0]) + dy * drift, pp = Math.asin(clamp(-d[1], -1, 1)) + dp * drift;
   const dir = [Math.cos(yy) * Math.cos(pp), -Math.sin(pp), Math.sin(yy) * Math.cos(pp)];
   const roll = -.035 * Math.sin(PI * sstep(.1, .95, u));       // 转弯时轻微侧倾
   return { pos, tar: vadd(pos, vmul(dir, 100)), lens: 14, roll };
 }
 // S02 列车：车头方位角（前 5.4s 藏在第 9 层外侧的银河线廊道里，5.5s 从画面右侧驶出廊道入画，迎面驶向镜头）
-LJ_CAM.trainA0 = 2.057; LJ_CAM.trainV = 36;
-LJ.S02_TRAIN = t => LJ_CAM.trainA0 + t * LJ_CAM.trainV / LJ.TRACK_R;
+LJ_CAM.trainV = 56;
+LJ_CAM.trainA0 = LJ.GAL_A1 - 5.5 * LJ_CAM.trainV / LJ.TRACK_R;
+LJ.S02_TRAIN = t => max(LJ.GAL_A0 + 8 * LJ.CAR_P / LJ.TRACK_R, LJ_CAM.trainA0 + t * LJ_CAM.trainV / LJ.TRACK_R);

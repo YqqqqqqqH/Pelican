@@ -163,7 +163,27 @@ const PP = {};
 const FS_TRAIL = PRE + `in vec2 vUV; out vec4 o; uniform sampler2D uA,uH; uniform float uTrail;
 void main(){ vec4 a=texture(uA,vUV); vec3 h=texture(uH,vUV).rgb; o=vec4(max(a.rgb,h*uTrail),a.a); }`;
 const FS_MIX = PRE + `in vec2 vUV; out vec4 o; uniform sampler2D uA,uB; uniform float uK;
-void main(){ vec4 a=texture(uA,vUV), b=texture(uB,vUV); o=vec4(mix(a.rgb,b.rgb,uK),uK<.5?a.a:b.a); }`;
+uniform vec3 uDrop;  // 上一镜的水珠中心 UV、半径（画高比）。半径为 0 时维持普通叠化。
+void main(){
+  vec2 uv=vUV;
+  float k=uK, edge=0.;
+  if(uDrop.z>0.){
+    vec2 sz=vec2(textureSize(uB,0)), asp=vec2(sz.x/sz.y,1.);
+    vec2 center=uDrop.xy+vec2(.015,-.93)*k*k;
+    vec2 d=(uv-center)*asp;
+    float r=length(d*vec2(1.,1.08-.4*k))/uDrop.z;
+    r+=.025*sin(d.x*31.+d.y*22.)+.022*sin(d.y*38.);
+    float glass=1.-smoothstep(.88,1.,r);
+    float reveal=smoothstep(.0,.28,k)*glass;
+    // 折射里先出现九环。水珠下滑时清晰区域由上向下展开。
+    float front=uv.y+1.46*k-.14*abs(d.x)+.014*sin(uv.x*27.);
+    k=max(reveal,smoothstep(1.,1.3,front));
+    uv=mix(uv,.5-d/asp*(1.06+.53*r*r),glass*(1.-smoothstep(.24,.84,uK)));
+    edge=exp(-abs(r-.955)*82.)*uK*(1.-uK);
+  }
+  vec4 a=texture(uA,vUV), b=texture(uB,uv);
+  o=vec4(mix(a.rgb,b.rgb,k)+edge*vec3(.23,.48,.84),k<.5?a.a:b.a);
+}`;
 const FS_DOF = PRE + `in vec2 vUV; out vec4 o; uniform sampler2D uS; uniform vec2 uRes; uniform float uFocus,uAper,uMaxCoc;
 float coc(float z){ return clamp(uAper*abs(1.-uFocus/max(z,1e-3)),0.,uMaxCoc); }
 void main(){
