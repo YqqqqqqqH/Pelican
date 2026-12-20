@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>/*TITLE*/</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#fff}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:none}
+#gl.cur{cursor:default}
+#sheet{position:fixed;left:0;top:0;display:none}
+#err{position:fixed;left:0;top:0;right:0;max-height:100%;overflow:auto;margin:0;padding:14px;background:rgba(40,0,0,.92);color:#ff9a9a;font:12px/1.35 Consolas,monospace;white-space:pre-wrap;display:none;z-index:9}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 60%,#14102a 0%,#05040a 70%);z-index:5;transition:opacity 1.2s;user-select:none}
+#start.gone{opacity:0;pointer-events:none}
+#start h1{margin:0;font:300 64px/1.1 "Songti SC","STSong","SimSun",serif;letter-spacing:.32em;text-indent:.32em;color:#f3eee6;text-shadow:0 0 24px rgba(255,60,140,.55),0 0 2px #fff}
+#start h2{margin:14px 0 0;font:400 13px/1 Consolas,monospace;letter-spacing:.6em;text-indent:.6em;color:#7fe3ff;opacity:.85}
+#start p{margin:46px 0 0;font-size:13px;letter-spacing:.2em;color:rgba(255,255,255,.55)}
+#go{margin-top:28px;padding:12px 34px;border:1px solid rgba(255,80,160,.7);background:rgba(255,40,120,.08);color:#ffd9ea;font:500 15px/1 inherit;letter-spacing:.4em;text-indent:.4em;border-radius:2px;cursor:pointer;box-shadow:0 0 30px rgba(255,40,120,.25),inset 0 0 20px rgba(255,40,120,.15)}
+#go:hover{background:rgba(255,40,120,.22)}
+#go:disabled{opacity:.4;cursor:wait}
+#load{margin-top:16px;font:11px Consolas,monospace;color:rgba(127,227,255,.7);letter-spacing:.15em;height:14px}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:34px 26px 16px;background:linear-gradient(transparent,rgba(0,0,0,.7));opacity:0;transition:opacity .35s;user-select:none;z-index:4}
+#ui.on{opacity:1}
+#row{display:flex;align-items:center;gap:12px;font-size:13px}
+#row button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:99px;padding:5px 14px;font:inherit;cursor:pointer}
+#row button:hover{background:rgba(255,255,255,.24)}
+#chap{flex:1;letter-spacing:.1em;opacity:.9}
+#time,#fps{font:12px Consolas,monospace;opacity:.6}
+#bar{position:relative;height:4px;margin-top:12px;background:rgba(255,255,255,.18);cursor:pointer;transition:height .15s,margin .15s}
+#bar:hover{height:8px;margin-top:8px}
+#fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ff2f8a,#ffb347,#38e1ff)}
+.mk{position:absolute;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.45);pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="sheet"></canvas>
+<pre id="err"></pre>
+<div id="start"><h1>/*TITLE_CN*/</h1><h2>/*TITLE_EN*/</h2><p>/*TAGLINE*/</p><button id="go" disabled>▶ 开始放映</button><div id="load">正在编译着色器…</div></div>
+<div id="ui"><div id="row"><button id="pp">❚❚ 暂停</button><button id="snd">♪ 声音：开</button><span id="chap"></span><span id="fps"></span><span id="time"></span></div><div id="bar"><div id="fill"></div></div></div>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>
