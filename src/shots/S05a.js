@@ -213,7 +213,9 @@ float hero5(vec3 p,out float mat){
   float wave=.038*sin(ang*5.-ps5.time*28.)+.025*sin(ang*9.+ps5.time*35.);
   wave*=smoothstep(.018,.155,length(h));
   float hem=length(h)-.17-u*(.093+.5*wave);
-  hem=max(hem,max(l-.362-amp*.065-wave,-l-.08));
+  // 纵向褶裥加圆角断面，衣摆读作湿布而不是平板。
+  hem+=(.004+.013*u)*sin(ang*11.+l*9.-ps5.time*7.);
+  hem=smax(hem,smax(l-.362-amp*.065-wave,-l-.08,.04),.03);
 #ifdef ROOF
   hem=max(hem,.105+.05*sin(12.*p.z+ps5.time*9.)-p.y);
 #endif

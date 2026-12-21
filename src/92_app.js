@@ -92,6 +92,8 @@ function updateUI(s) {
 let uiTimer = 0;
 function poke() { ui.classList.add('on'); glCanvas.classList.add('cur'); clearTimeout(uiTimer); uiTimer = setTimeout(() => { ui.classList.remove('on'); glCanvas.classList.remove('cur'); }, 2400); }
 addEventListener('mousemove', poke); addEventListener('touchstart', poke, { passive: true });
+// 数字键按分镜镜头号跳转：子镜头（S03a/S03b…）归入同一组，1–9 对应 S01–S09。
+const GROUPS = SHOTS.filter((s, i) => i === 0 || s.id.slice(0, 3) !== SHOTS[i - 1].id.slice(0, 3));
 function seek(t) { T = clamp(t, 0, TOTAL - .01); ended = false; dirty = true; if (window.AUDIO && soundOn && started) AUDIO.seek(T); poke(); }
 function togglePlay() {
   if (!started) { start(true); return; }
@@ -116,6 +118,6 @@ addEventListener('keydown', e => {
   else if (e.key === 'm' || e.key === 'M') toggleSound();
   else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }); }
   else if (e.key === ',' && !playing) seek(T - 1 / 24); else if (e.key === '.' && !playing) seek(T + 1 / 24);
-  else if (/^[1-9]$/.test(e.key) && SHOTS[+e.key - 1]) seek(SHOTS[+e.key - 1].t0 + .001);
+  else if (/^[1-9]$/.test(e.key) && GROUPS[+e.key - 1]) seek(GROUPS[+e.key - 1].t0 + .001);
 });
 try { boot(); } catch (e) { showErr('启动失败：' + (e.stack || e)); }

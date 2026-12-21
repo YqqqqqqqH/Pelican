@@ -146,9 +146,12 @@ void mainImage(out vec4 O,vec2 fc){
       vec3 under=vec3(.021,.37,.175);
       vec3 red=vec3(.85,.057,.028);
       col*=mix(vec3(.42,.61,.52),vec3(.64,.58,.68),top);
-      col+=red*(.014+.3*glint+.035*top)*(.61+.61*film);
+      // 侧面中景：风衣保持深炭色，红只沿朝向摄像头的上缘走一道，绿从下方 CRT 托起，形成脸上的分界线。
+      float side=step(3.,iTime);
+      float rk=mix(1.,.22,side);
+      col+=red*(.014*rk+.3*glint+.035*top*rk)*(.61+.61*film);
       col+=under*pow(max(1e-6,-r.y),17.)*(.31+film);
-      col+=mix(under,red,top)*(.3+.7*metal)*pow(max(1e-6,1.+dot(n,rd)),3.);
+      col+=mix(under,red,top)*(.3+.7*metal)*pow(max(1e-6,1.+dot(n,rd)),mix(3.,5.,side))*mix(1.,.45,side);
       if(h.y==2.){
         vec3 feather=pgHead(pgUpper(pelLocal(p)));
         float fiber=noise2(vec2(feather.y*1110.+feather.z*215.,feather.z*124.));

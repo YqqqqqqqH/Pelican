@@ -272,7 +272,9 @@ float courier4(vec3 p,out float mat){
   float ang=atan(crossS.x,crossS.y+1e-7);
   float edge=.054*sin(ang*4.+ps4.time*19.)+.021*sin(ang*9.-ps4.time*29.);
   float hem=length(crossS)-.19-u*(.081+.029*sin(ang*6.-ps4.time*18.));
-  d=smin(d,.79*max(hem,max(back-PG_SL-edge*u,-back-.12)),.05);
+  // 纵向褶裥随下摆展开加深；断面用圆角相交，避免衣摆像切开的平板。
+  hem+=(.004+.014*u)*sin(ang*11.+back*9.-ps4.time*7.);
+  d=smin(d,.79*smax(hem,smax(back-PG_SL-edge*u,-back-.12,.045),.035),.05);
   float arm=sdTaper(side,PG_S[0],PG_E[0],.071,.06);
   float sleeve=sdTaper(side,PG_E[0],PG_H[0],.06,.049);
   d=min(d,smin(arm,sleeve,.027)); mat=1.;
