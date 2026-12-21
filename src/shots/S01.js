@@ -26,7 +26,7 @@ float dsLayer(vec2 q,float L,float fw,vec4 canv,vec3 canvHi,out vec4 info){
   H=mix(H,max(H,cz+h.x*canv.w),inC);                     // canv.w：画布区楼顶高度的随机起伏
   float wf=mix(.62,.94,h.y); wf=mix(wf,1.03,inC);                 // 画布区：楼与楼紧挨着（窗格拼画不被楼缝切断）
   float halfw=wf*.5*cw;
-  float set=step(.45,h.z)*step(H*.82,q.y)*(1.-inC*step(q.y,canv.z));                 // 顶部退台
+  float set=step(.45,h.z)*step(H*.82,q.y)*(1.-inC*step(q.y,cz));                 // 退台避开拼画，包括高层的头、眼睛和喙
   float dx=abs(q.x-xc)-halfw*mix(1.,.6,set);
   float d=max(dx,q.y-H);
   float ant=max(abs(q.x-xc-halfw*.3)-.6,abs(q.y-H-8.)-8.)+step(h.z,.7)*1e3;   // 天线
@@ -161,12 +161,12 @@ float flatPelLit(vec2 p,float hw,float crank,float spin){
 }
 const FLATPEL_GLSL = flatPelGLSL();
 /* JS 版 flatPelLit（与 FLATPEL_GLSL 完全同一逻辑）：点 (x,y)（扁平鹈鹕坐标）被点亮的归一化时刻，不在笔画上返回 9。S12 窗灯拼画用 */
-function flatPelLitJS(x, y, hw, crank, spin) {
+function flatPelLitJS(x, y, hw, crank, spin, prims = FLATPEL.prims) {
   let lt = 9;
   const hit = (d, w, s, q) => { if (d < w) lt = min(lt, lerp(q.t0, q.t1, s)); };
   const segT = (a, b) => { const bx = b[0] - a[0], by = b[1] - a[1], px = x - a[0], py = y - a[1]; const s = clamp((px * bx + py * by) / (bx * bx + by * by)); return [hypot(px - bx * s, py - by * s), s]; };
   if (x < -200 - hw || x > 215 + hw || y < -290 - hw || y > 85 + hw) return lt;
-  for (const q of FLATPEL.prims) {
+  for (const q of prims) {
     const w = q.w * .5 + hw;
     if (q.k === 'circle') {
       const d = abs(hypot(x - q.c[0], y - q.c[1]) - q.r);
@@ -191,8 +191,8 @@ function flatPelLitJS(x, y, hw, crank, spin) {
 
 /* =====================================================================
    S01 编排（JS）
-   世界坐标（米）：I = 雨滴砸中帽檐的点 = 原点。礼帽中心 HC 在 I 的 -x 侧（I 在帽檐右侧，离边缘约 4cm）。
-   最终机位：从帽檐外侧几乎沿帽檐切线方向低角度（仰角 20°）看 I，帽冠在画框右侧之外；I 落在右三分线上。
+   世界坐标（米）：I = 雨滴砸中帽檐的点 = 原点。礼帽中心 HC 在 I 的 +z 侧（I 落在后沿内侧约 2cm）。
+   最终机位：从帽檐外侧几乎沿帽檐切线方向低角度（仰角 3.5°）看 I，帽冠在画框右侧之外；I 落在右三分线上。
    0–3s 相机以与雨滴相同的速度下坠（俯角很小），雨滴锁在右三分线；3s 刹车并下摇，焦点拉到帽檐。
    ===================================================================== */
 const S01 = (() => {
@@ -204,7 +204,7 @@ const S01 = (() => {
   const HC = [-hI[0], -(curl(hI[0], hI[1]) + .0032), -hI[1]];   // 帽心（帽檐中面）
   // 机位：从 I 出发的方位 PHI+AZR（-90° = 沿帽檐切线），仰角 EL，距离 DIST
   const AZR = -65 * PI / 180, EL = 3.5 * PI / 180, DIST = .22;
-  const OFFX = .36, OFFY = -.27;                                // I 在最终画面里的位置（单位：画幅高；右、上）
+  const OFFX = .299, OFFY = -.213;                                // I 在最终画面里的位置（单位：画幅高；右、上）
   const AZ = PHI + AZR;
   const CF = [cos(AZ) * cos(EL) * DIST, sin(EL) * DIST, sin(AZ) * cos(EL) * DIST];
   const F0 = vnorm(vsub(I, CF)), R0 = vnorm(vcross(F0, [0, 1, 0])), U0 = vcross(R0, F0);
@@ -217,38 +217,43 @@ const S01 = (() => {
   const H0 = .42, VA = .6;                                     // 3s 时相机比最终机位高 0.42m；之前以 0.6m/s 与雨滴同速下坠
   const DD = .12;                                              // 下坠段雨滴离镜头距离
   const RA = vnorm(vcross(DIRA, [0, 1, 0])), UA = vcross(RA, DIRA);
-  const DROP_OFF = vadd(vmul(DIRA, DD), vadd(vmul(RA, DD * .24 * .40), vmul(UA, DD * .24 * .06)));   // 右三分线、略高于中线
-  function hOff(t) {                                            // t<3 匀速下坠；3..4 Hermite 刹车（初速 VA → 0）
+  const DROP_OFF = vadd(vmul(DIRA, DD), vadd(vmul(RA, DD * .24 * (16 / 9) / 6), vmul(UA, DD * .24 * .06)));   // 右三分线、略高于中线
+  function hOff(t) {                                            // t<3 匀速下坠；3..3.74 Hermite 刹车（初速 VA → 0）
     if (t < 3) return H0 + VA * (3 - t);
-    const u = min(1, (t - 3) / 1.0);
-    return (2 * u * u * u - 3 * u * u + 1) * H0 + (u * u * u - 2 * u * u + u) * (-VA);
+    const u = min(1, (t - 3) / .74);
+    return (2 * u * u * u - 3 * u * u + 1) * H0 + (u * u * u - 2 * u * u + u) * (-VA * .74);
   }
   const warp = t => t < 4 ? t : 4 + (t - 4) * .25;             // 4s 起 25% 慢动作（用于滴水等）
   function state(t) {
-    const sh = vadd(shake(t, t < 3 ? .0005 : .0009, .8, 3), shake(t, .00025, 3.1, 7));
+    const sh = vadd(shake(t, t < 3 ? .00025 : .00052, .8, 3), shake(t, .00013, 3.1, 7));
     const C0 = vadd(CF, [0, hOff(t), 0]);
     const pc = sstep(4.1, 6, t);                                // 撞击后极缓慢推近、微微下摇跟随溅射
     const pos = vadd(vadd(C0, vmul(F0, .035 * pc)), sh);
-    const k = sstep(3.05, 3.95, t);
+    const k = sstep(3.0, 3.74, t);
     let dir = vnorm(vlerp(DIRA, DIRF, k));
-    dir = vnorm(vadd(dir, [0, -.012 * sstep(4.05, 5.6, t), 0]));
+    // 刹车时视线短暂追落，黑弧先从右下露出，再回到撞击点。
+    const follow = sstep(3.08, 3.39, t) * (1 - sstep(3.39, 3.71, t));
+    dir = vnorm(vadd(dir, [0, -.145 * follow - .014 * sstep(4.05, 5.6, t), 0]));
     const cam = { pos, tar: vadd(pos, dir), lens: 100, roll: .012 * sin(t * .6) - .01 };
     let drop = null, dropVis = 0, stretch = 0;
     if (t < 3.5) {                                              // 下坠段锁在镜头前；3s 后相对镜头加速下坠出画
       const d0 = vadd(vadd(CF, [0, hOff(min(t, 3)), 0]), DROP_OFF);
       const dt = max(t - 3, 0);
-      drop = vsub(d0, [0, VA * dt + 1.1 * dt * dt, 0]);
+      drop = vsub(d0, [0, VA * dt + 1.85 * dt * dt, 0]);
       dropVis = 1; stretch = min(1.6, 5 * dt);
-    } else if (t >= 3.72 && t < 4.0) {                          // 第二颗（观众眼里是同一颗）从画面上方落向帽檐
-      drop = [0, .0052 + .42 * (4 - t), 0]; dropVis = 1; stretch = .55;
+    } else if (t >= 3.68 && t < 4.0) {                          // 第二颗（观众眼里是同一颗）从画面上方落向帽檐
+      drop = [0, .0052 + .165 * (4 - t), 0]; dropVis = 1; stretch = .55;
     } else if (t >= 4.0 && t < 4.1) {                           // 撞击瞬间压扁
       drop = [0, .0016, 0]; dropVis = 1 - (t - 4) / .1; stretch = -1;
     }
     let fly = null;                                             // 4.55s 从水花边缘飞出，5.2s 撞上镜头
-    if (t > 4.55 && t < 5.2) {
-      const u = (t - 4.55) / .65, e = u * u * (1.6 - .6 * u);
-      const end = vadd(pos, vadd(vmul(dir, .004), vadd(vmul(RA, .0012), [0, -.0004, 0])));
-      fly = vadd(vlerp([-.004, .016, .006], end, e), [0, .02 * sin(u * PI), 0]);
+    if (t >= 4.55 && t < 5.2) {
+      const u = (t - 4.55) / .65;
+      // 子水珠沿弧线飞近，末端从镜头水膜的屏幕坐标反投影，拉近时也不会滑出画框。
+      const r = vnorm(vcross(dir, [0, 1, 0])), up = vcross(r, dir);
+      const off = vadd(vmul(r, (LENS_UV[0] - .5) * 16 / 9), vmul(up, LENS_UV[1] - .5));
+      const end = vadd(pos, vmul(vadd(dir, vmul(off, .24)), .014));
+      fly = vadd(vlerp([-.004, .016, .006], end, u), [0, .00145 * sin(u * PI), 0]);
     }
     return { cam, drop, dropVis, stretch, fly, dir, pos };
   }
@@ -262,34 +267,34 @@ SHOT({
   camera: t => S01.state(t).cam,
   params: t => {
     const s = S01.state(t), d = s.drop || [0, -9, 0], f = s.fly || [0, -9, 0];
-    const lt = t - 5.2, lr = lt > 0 ? .3 * (1 - exp(-lt * 14)) : 0;           // 镜头水珠：迅速摊开，然后缓慢下滑
+    const lt = t - 5.2, lr = lt >= 0 ? .30 - .042 * exp(-lt * 24) + .026 * sin(lt * 32) * exp(-lt * 7) : 0;           // 镜头水珠：迅速摊开，然后缓慢下滑
     return [d[0], d[1], d[2], s.dropVis, s.stretch, t - 4.0, lr, lt, f[0], f[1], f[2], s.fly ? 1 : 0,
       S01.LENS_UV[0] + max(lt, 0) * .01, S01.LENS_UV[1] - max(lt, 0) ** 1.6 * .07, s.pos[1], S01.warp(t)];
   },
   post: t => {
     const s = S01.state(t), c = s.cam;
     const dBrim = vlen(vsub(c.pos, [0, .004, 0]));
-    const k = sstep(3.05, 3.9, t);
+    const k = sstep(3.0, 3.74, t);
     const focus = lerp(S01.DD, dBrim, k);
     const slow = t >= 4.0;
     return {
-      aperture: .022, focus, maxCoc: t > 5.2 ? .045 : .03,
+      aperture: .02, focus, maxCoc: lerp(.029, .014, sstep(4.9, 5.18, t)),
       rain: [.75 * sstep(3.0, 3.6, t), .06, slow ? .28 : .95, slow ? .35 : .55], lensRain: 0,
-      bloom: .85, bloomThr: .95, streak: .4, streakThr: 2.2, streakCol: [.35, .5, 1], grain: .07, vig: .62, ca: .55, distort: .1,
+      bloom: .85, bloomThr: .95, streak: .4, streakThr: 2.2, streakCol: [.35, .5, 1], grain: .049, vig: .61, ca: .4, distort: .042, weave: .12,
       tint: [.96, 1.0, 1.05], lift: [.002, .003, .007], contrast: 1.1, sat: 1.02,
     };
   },
   overlay(ctx, t, info) {
-    const a = fadeIO(t, 1.0, 4.5, .8);
+    const a = fadeIO(t, 1.0, 4.5, .48);
     if (a <= 0) return;
     const x = 168, y0 = info.H - info.letter - 128;
     ctx.save();
     ctx.globalAlpha = a * .9; ctx.fillStyle = HUD.amber; ctx.shadowColor = HUD.amber; ctx.shadowBlur = 8;
     ctx.fillRect(x, y0 - 24, 2, 30 + 34 * sstep(2, 2.4, t));
     ctx.restore();
-    HUD.text(ctx, '澜港 · 2089', x + 22, y0, { size: 28, color: '#eef2f8', glow: 10, glowColor: 'rgba(120,160,255,.5)', alpha: a, spacing: 7, family: FONT_SANS, weight: 300 });
+    HUD.text(ctx, '澜港 · 2089', x + 22, y0, { size: 31, color: '#eef2f8', glow: 10, glowColor: 'rgba(120,160,255,.5)', alpha: a, spacing: 7, family: FONT_MONO, weight: 500 });
     const b = fadeIO(t, 2.0, 4.5, .5);
-    if (b > 0) HUD.text(ctx, HUD.type('雨季 · 第 311 天', (t - 2) * 1.0, 14), x + 22, y0 + 36, { size: 19, color: '#9fb2c8', glow: 6, glowColor: 'rgba(90,140,220,.4)', alpha: b, spacing: 6, family: FONT_MONO });
+    if (b > 0) HUD.text(ctx, HUD.type('雨季 · 第 311 天', (t - 2) * 1.0, 14), x + 22, y0 + 36, { size: 24, color: '#bed4ee', glow: 6, glowColor: 'rgba(90,140,220,.4)', alpha: b, spacing: 6, family: FONT_MONO });
   },
   frag: D_SKY + `
 // ===================================================== S01 一滴雨
@@ -320,23 +325,24 @@ mat3 impFrame(){ vec3 n=brimN(); vec3 t1=normalize(cross(n,vec3(0,0,1))); vec3 t
 // 皇冠水花（局部坐标：y 沿帽檐法线）。s = 撞击后秒数（慢动作画面时间）
 float sdCrown(vec3 q,float s){
   float rc=.0024+.0105*(1.-exp(-s*2.6));
-  float hc=.0125*smoothstep(0.,.5,s)*(1.-.65*smoothstep(1.,2.1,s));
-  float r=length(q.xz), th=atan(q.z,q.x);
+  float hc=.0118*smoothstep(0.,.42,s)*(1.-.86*smoothstep(.72,1.65,s));
+  float r=length(q.xz), th=atan(q.z,q.x+1e-9);
   float yy=sat(q.y/max(hc,1e-4));
-  float rr=rc*(1.+.55*yy*yy);
-  // 不规则的指状冠：14 根指，各自高度/宽度随机，指尖挂一颗将要脱落的水珠
-  const float NF=14.;
+  float rr=rc*(1.+.44*yy*yy+.032*sin(5.*th+s*4.)+.05*cos(3.*th-2.)+.024*sin(9.*th+yy*6.+s*8.));
+  // 不规则的指状冠：12 根指，各自高度/宽度随机，指尖挂一颗将要脱落的水珠
+  const float NF=12.;
   float fa=(th+PI)/TAU*NF; float fk=floor(fa); float ff=fract(fa)-.5;
   float hk=hash11(fk*7.31+3.), hk2=hash11(fk*3.17+9.);
   float lobe=exp(-ff*ff*mix(14.,30.,hk2));
-  float rise=smoothstep(.08,.55,s);
+  float rise=smoothstep(.05,.44,s);
   float top=hc*(.62+.25*sin(th*3.+1.)*.5+(.35+.75*hk)*lobe*rise);
-  float wall=abs(r-rr)-mix(.0005,.00016,yy);
+  float wall=abs(r-rr)-mix(.00055,.000235,yy);
   wall=smax(wall,q.y-top,.0012); wall=max(wall,-q.y);
   // 指尖水珠
   float ta=(fk+.5)/NF*TAU-PI;
   float ftop=hc*(.62+.25*sin(ta*3.+1.)*.5+(.35+.75*hk)*rise);
-  float rt=rc*(1.+.55*sat(ftop/max(hc,1e-4))*sat(ftop/max(hc,1e-4)));
+  float kt=sat(ftop/max(hc,1e-4));
+  float rt=rc*(1.+.44*kt*kt+.032*sin(5.*ta+s*4.)+.05*cos(3.*ta-2.)+.024*sin(9.*ta+kt*6.+s*8.));
   float br=mix(.00045,.0009,hk2)*rise*(1.-.5*smoothstep(1.2,2.,s));
   vec3 tp=vec3(cos(ta)*rt,ftop+br*.6+.0012*smoothstep(.6,1.6,s)*hk,sin(ta)*rt);
   float bead=length(q-tp)-br;
@@ -359,7 +365,7 @@ vec2 map(vec3 p){
 // d：世界方向。天际线在 R0 米外的圆柱面上；地平线以下是湿街面（倒影 + 车灯 + 霓虹溢光）
 vec3 envCity(vec3 d){
   float hz=max(length(d.xz),1e-3);
-  float e=d.y/hz, ph=atan(d.x,d.z);
+  float e=d.y/hz, ph=atan(d.x,d.z+1e-9);
   const float R0=240.;
   vec2 q=vec2(ph*R0,e*R0);
   float under=step(e,0.);
@@ -390,10 +396,10 @@ vec3 envCity(vec3 d){
     col=mix(col,bcol,cov);
   }
   // 高架上的银河线列车：一串暖色车窗从雨滴里横穿
-  float tx=(-330.+(iTime-.4)*150.)-q.x;
-  float on=step(0.,tx)*step(tx,150.);
-  float tr=on*smoothstep(1.9,.7,abs(q.y-17.))*step(.12,fract(tx/18.7))*step(fract(tx/2.6),.66);
-  col+=vec3(1.,.68,.36)*tr*12.;
+  float tx=(116.+(iTime-.6)*181.)-q.x;
+  float on=step(0.,tx)*step(tx,117.);
+  float tr=on*smoothstep(3.2,.6,abs(q.y-17.))*step(.12,fract(tx/18.7))*step(fract(tx/3.6),.54);
+  col+=vec3(1.,.48,.13)*tr*4.2*(1.-.85*under);
   col+=vec3(1.,.95,.85)*on*step(tx,3.)*smoothstep(3.,0.,length(vec2(tx-1.5,q.y-16.)))*14.;   // 车头灯
   col+=vec3(.5,.3,.18)*smoothstep(4.,0.,abs(q.y-14.))*on*.3;
   col+=vec3(.05,.045,.05)*smoothstep(1.,0.,abs(q.y-13.));                                       // 高架桥身
@@ -410,7 +416,7 @@ vec3 bokehCol(float h){
   return h<.38?vec3(1.,.5,.17):h<.55?vec3(1.,.82,.6):h<.7?vec3(1.,.13,.48):h<.84?vec3(.12,.78,1.):h<.93?vec3(.45,.5,1.):vec3(1.,.15,.07);
 }
 vec3 bokeh(vec3 rd,float fall,vec2 suv){
-  float yaw=atan(rd.x,rd.z), pit=asin(clamp(rd.y,-1.,1.));
+  float yaw=atan(rd.x,rd.z+1e-9), pit=asin(clamp(rd.y,-1.,1.));
   vec2 g=vec2(yaw,pit);
   vec3 acc=vec3(0);
   for(int L=ZERO;L<3;L++){
@@ -431,7 +437,7 @@ vec3 bokeh(vec3 rd,float fall,vec2 suv){
       float m=smoothstep(rad,rad-soft,dl)*smoothstep(rad,rad-soft,length(dp+suv*rad*.55));   // 猫眼
       float rim=.75+.5*smoothstep(rad*.55,rad*.95,dl)+.04*sin(dl/rad*28.);
       float hh=hash12(c*7.7+fL*3.);
-      float inten=mix(.05,1.,pow(hash12(c*1.9+5.),4.))*(L==0?1.5:(L==1?1.:.35));
+      float inten=mix(.05,1.,pow(max(hash12(c*1.9+5.),1e-6),4.))*(L==0?1.5:(L==1?1.:.35));
       vec3 bc=bokehCol(hh);
       bc+=vec3(.25,-.05,.3)*smoothstep(rad*.75,rad,dl)*.3;    // 轴向色差的紫边
       acc+=bc*m*rim*inten;
@@ -444,7 +450,7 @@ vec3 bokeh(vec3 rd,float fall,vec2 suv){
   return base+acc;
 }
 // ---------------------------------------------------- 解析求交
-vec2 iEll(vec3 ro,vec3 rd,vec3 c,vec3 r){ vec3 oc=(ro-c)/r, d=rd/r; float a=dot(d,d), b=dot(oc,d), k=dot(oc,oc)-1.; float h=b*b-a*k; if(h<0.) return vec2(-1.); h=sqrt(h); return vec2(-b-h,-b+h)/a; }
+vec2 iEll(vec3 ro,vec3 rd,vec3 c,vec3 r){ vec3 oc=(ro-c)/r, d=rd/r; float a=dot(d,d), b=dot(oc,d), k=dot(oc,oc)-1.; float h=b*b-a*k; if(h<0.) return vec2(-1.); h=sqrt(max(h,0.)); return vec2(-b-h,-b+h)/a; }
 vec3 nEll(vec3 p,vec3 c,vec3 r){ return normalize((p-c)/(r*r)); }
 // 画外的光源方向（钠灯在帽子后方低处；左侧品红霓虹；右侧青色）——只用于高光
 const vec3 LSOD=vec3(.42,.12,.9);
@@ -463,14 +469,14 @@ void mainImage(out vec4 O,vec2 fc){
   float lensR=iP[1].z, lensM=0., lr=9.;
   vec2 lc=(iP[3].xy-.5)*vec2(iResolution.x/iResolution.y,1.);
   if(lensR>0.){
-    vec2 dv=suv-lc; float an=atan(dv.y,dv.x);
-    float rr=lensR*(1.+.035*sin(an*2.+1.)+.025*sin(an*3.+iP[1].w*1.5)+.012*sin(an*5.-1.));
+    vec2 dv=suv-lc; float an=atan(dv.y,dv.x+1e-9);
+    float rr=lensR*(1.+.035*sin(an*2.+1.)+.025*sin(an*3.+iP[1].w*1.5)+.022*sin(an*5.-1.)+.046*sin(an*9.+.5)*exp(-iP[1].w*8.));
     rr*=1.+.18*smoothstep(-.3,-1.,sin(an))*smoothstep(0.,.8,iP[1].w);        // 下滑时拖出泪滴形
     lr=length(dv*vec2(1.,1.08))/rr;
     lensM=smoothstep(1.,.8,lr);
     for(int i=0;i<6;i++){                                  // 撞击时溅开的卫星小水珠
       vec3 hh=hash33(vec3(float(i),4.,9.)); vec2 o=lc+(hh.xy-.5)*lensR*3.4;
-      float r2=length(suv-o)/(lensR*mix(.05,.13,hh.z)*smoothstep(0.,.08,iP[1].w));
+      float r2=length(suv-o)/max(lensR*mix(.05,.13,hh.z)*smoothstep(0.,.08,iP[1].w),1e-6);
       if(r2<1.){ lensM=max(lensM,smoothstep(1.,.8,r2)); lr=min(lr,r2); }
     }
     if(lensM>0.){
@@ -485,15 +491,28 @@ void mainImage(out vec4 O,vec2 fc){
   float tHit=1e3, mHit=-1.; vec3 wC=vec3(0), wR=vec3(1); vec3 nAcc=vec3(0);
   vec3 oc=ro-vec3(HC.x,.02,HC.z); float bb=dot(oc,rd), cc=dot(oc,oc)-.26*.26, hh=bb*bb-cc;
   if(hh>0.){
-    float t=max(-bb-sqrt(hh),0.), tmax=-bb+sqrt(hh);
+    float t=max(-bb-sqrt(max(hh,0.)),0.), tmax=-bb+sqrt(max(hh,0.));
     // 步进 + 四面体法线在同一个循环里（map() 在源码里只出现一次 → 编译快）
     int ph=-1;
-    for(int i=ZERO;i<52;i++){
+    for(int i=ZERO;i<76;i++){
       vec3 e=.5773*(2.*vec3(float(((ph+3)>>1)&1),float((ph>>1)&1),float(ph&1))-1.);
       vec2 h=map(ro+rd*t+(ph>=0?e*.0003:vec3(0)));
       if(ph>=0){ nAcc+=e*h.x; ph++; if(ph>3) break; continue; }
-      if(abs(h.x)<.00018*t+.00003){ tHit=t; mHit=h.y; ph=0; continue; }
-      t+=h.x*.9; if(t>tmax||i>47) break;
+      if(h.x<.00016*t+.000024){ tHit=t; mHit=h.y; ph=0; continue; }
+      t+=h.x*(h.y==21.?.54:.9); if(t>tmax||i>71) break;
+    }
+  }
+  // 略过切线时步进收敛很慢。补求帽檐后半部抛物面的交点，避免毡面露出背景。
+  if(mHit<0.&&tm>3.){
+    vec3 oh=ro-HC;
+    float a=1.3*rd.x*rd.x, b=1.3*rd.x*oh.x-.5*rd.y;
+    float disc=b*b-a*(1.3*oh.x*oh.x-oh.y+.0032);
+    if(disc>=0.&&a>.0001){
+      float ts=(-b+sqrt(max(0.,disc)))/a;
+      vec3 h=oh+rd*ts;
+      if(ts>0.&&h.z<0.&&length(h.xz)<BR){
+        tHit=ts; mHit=20.; nAcc=vec3(-2.6*h.x,1.,0.);
+      }
     }
   }
   float vis=iP[0].w; vec3 dc=iP[0].xyz; float st=iP[1].x;
@@ -527,10 +546,11 @@ void mainImage(out vec4 O,vec2 fc){
       float th=(fi+.5)/16.*TAU+h3.x*.3, s0=.24+.22*h3.y;
       float rc=.0024+.0105*(1.-exp(-s0*2.6));
       vec3 p0=vec3(cos(th)*rc*1.6,.0135*1.4,sin(th)*rc*1.6);
+      if(s<=s0-.1) continue;
       float u=max(s-s0,0.);
       vec3 v0=vec3(cos(th)*mix(.005,.015,h3.z),mix(.01,.024,h3.x),sin(th)*mix(.005,.015,h3.z));
       vec3 pl=p0+v0*u+vec3(0,-.012,0)*u*u;
-      float rr=mix(.0005,.0011,h3.z)*smoothstep(-.1,.05,s-s0);
+      float rr=max(.000001,mix(.0005,.0011,h3.z)*smoothstep(-.1,.05,s-s0));
       vec3 wr=vec3(rr,rr*(1.+.8*smoothstep(.2,0.,u)),rr);
       vec2 hx=iEll(ro,rd,F*pl,wr);
       if(hx.x>0.&&hx.x<tHit){ tHit=hx.x; mHit=31.; wC=F*pl; wR=wr; }
@@ -547,7 +567,7 @@ void mainImage(out vec4 O,vec2 fc){
     vec3 shc=HC+vec3(0.,-.44,-.01); vec3 shr=vec3(.25,.13,.19);
     vec2 hx=iEll(ro,rd,shc,shr);
     if(hx.x>0.){ tSh=hx.x; vec3 p=ro+rd*hx.x, n=nEll(p,shc,shr);
-      float rim=pow(sat(1.-dot(n,-rd)),3.);
+      float rim=pow(max(1.-dot(n,-rd),1e-6),3.);
       col=vec3(.004,.004,.006)+vec3(1.,.5,.15)*rim*.35*sat(dot(n,normalize(LSOD))+.4)+vec3(.6,.1,.4)*.02*sat(-n.x);
       depth=hx.x; mHit=40.; }
   }
@@ -561,8 +581,9 @@ void mainImage(out vec4 O,vec2 fc){
   float behindBrim=0.;
   if(mHit==21.){
     vec3 pc=ro+rd*tHit; float tp=rd.y<0.?-(pc.y+.001)/rd.y:1e3; vec3 qb=pc+rd*tp;
-    behindBrim=step(length(qb.xz-HC.xz),BR)*step(tp,.5);
-    useBg=behindBrim<.5;
+    behindBrim=smoothstep(BR+.014,BR-.014,length(qb.xz-HC.xz))*smoothstep(.22,.015,tp);
+    bdir=normalize(rd+.08*nAcc/max(length(nAcc),1e-9));
+    useBg=true;
   }
   if(mHit==33.){ vec3 pp=ro+rd*tHit, nn=nEll(pp,wC,wR); bdir=refract(rd,nn,1./1.33); bdir=normalize(bdir-nn*.9); useBg=true; }
   if(useBg) bg=bokeh(bdir,iP[3].z,suv);
@@ -593,15 +614,19 @@ void mainImage(out vec4 O,vec2 fc){
       float sharp=mHit==30.?1600.:(mHit==32.?500.:300.);
       base=hiLights(d0,sharp)*(mHit==30.?1.2:2.);
       base+=LC*pow(max(dot(r2,L1),1e-6),60.)*.6;
-      if(mHit==33.){ w1=0.; base+=(1.-F)*bg*1.15; }                         // 透过水珠的钠灯焦散
+      if(mHit==33.){ w1=0.; base+=(1.-F)*bg*1.22+vec3(.2,.61,.9)*F*.8; }                         // 透过水珠的钠灯焦散
       if(mHit==32.) base+=LC*pow(max(dot(d0,L1),1e-6),80.)*3.;
     }else if(mHit==21.){
       // 皇冠水花：透明薄水膜（透出暗色帽檐）+ 菲涅尔反射 + 边缘高光
       n=nAcc/max(length(nAcc),1e-9);
       float F=fresnel(n,rd,.02);
-      d0=reflect(rd,n); w0=F*.75+.015; d1=refract(rd,n,1./1.33); w1=0.;
+      d0=reflect(rd,n); w0=F*.66+.035; d1=refract(rd,n,1./1.33); w1=0.;
       base=hiLights(d0,260.)*1.5+LC*pow(max(dot(d0,L1),1e-6),120.)*5.+vec3(.003,.004,.008);
-      base+=(1.-F)*mix(bg*.92,vec3(.004,.004,.006)+LC*.004,behindBrim);          // 透过水膜：背景散景 / 暗帽檐
+      float edge=F+.15*smoothstep(.004,.015,p.y);
+      base+=mix(vec3(.062,.34,.55),vec3(.56,.09,.27),sat(.5+n.x))*(.046+.55*edge);
+      base+=LC*.65*smoothstep(.6,.99,n.y);
+      base+=(.18+.82*noise3(p*700.+tw*3.))*vec3(.022,.055,.087)*smoothstep(.0035,0.,p.y);
+      base+=(1.-F)*mix(bg*.35,vec3(.006,.009,.012)+LC*.014,behindBrim);          // 透过水膜：背景散景 / 暗帽檐
     }else{
       // 礼帽：湿毛毡（细绒法线 + 绒面光泽）+ 罗纹缎带包边 + 毡面上的小水珠
       n=nAcc/max(length(nAcc),1e-9);
@@ -613,7 +638,7 @@ void mainImage(out vec4 O,vec2 fc){
       float fz=sat(1.-fp*900.);
       n=normalize(n+.12*fz*vec3(noise3(p*1500.)-.5,0.,noise3(p*1300.+3.)-.5));
       float edge=smoothstep(BR-.0075,BR-.0055,r);
-      float rib=sin(atan(h.z,h.x)*1500.);
+      float rib=sin(atan(h.z,h.x+1e-9)*1500.);
       if(edge>.5) n=normalize(n+.1*rib*sat(1.-fp*3000.)*normalize(vec3(-h.z,0.,h.x)));
       float g=fbm2(uv*55.);
       vec3 alb=vec3(.02,.019,.023)*(.6+.75*g); alb=mix(alb,vec3(.01,.01,.012),edge);
@@ -623,17 +648,19 @@ void mainImage(out vec4 O,vec2 fc){
       vec2 bq=uv/.0075; vec2 bi=floor(bq), bf=fract(bq)-.5; vec3 bh=hash32(bi+11.);
       float brr=mix(.1,.28,bh.z)*step(.8,bh.x)*(1.-edge)*step(r,.19)*step(.115,r)*sat(1.-fp*160.);
       vec2 bo=(bh.xy-.5)*.35; float bd=length(bf-bo);
-      float bead=smoothstep(brr,brr*.8,bd)*step(.001,brr);
+      float bead=brr>.001?smoothstep(brr,brr*.8,bd):0.;
       if(bead>.01){ vec2 o=(bf-bo)/max(brr,1e-3); n=normalize(mix(n,normalize(n+vec3(o.x,0.,o.y)*1.6),bead)); rough=mix(rough,.03,bead); alb*=1.-.6*bead; }
       float dif=sat(dot(n,L1)); vec3 hv=normalize(L1-rd);
       float sp=pow(max(dot(n,hv),1e-6),mix(20.,1400.,1.-rough))*mix(.25,14.,1.-rough);
-      float sheen=pow(1.-sat(dot(n,-rd)),5.)*(1.-wet)*.6;             // 绒面掠射光泽
-      base=alb*(LC*dif*.8+vec3(.025,.02,.045))+LC*sp*mix(.7,1.4,bead)+LC*sheen*sat(dot(n,L1)+.6)*.08;
+      float sheen=pow(max(1.-sat(dot(n,-rd)),1e-6),5.)*(1.-wet)*.6;             // 绒面掠射光泽
+      base=alb*(LC*dif*.8+vec3(.14,.11,.23))+LC*sp*mix(.7,1.4,bead)+LC*sheen*sat(dot(n,L1)+.6)*.08;
       base+=hiLights(reflect(rd,n),bead>.5?600.:60.)*(bead>.5?.7:.004*(1.-rough));
       // 帽檐包边上的琥珀细高光（画外钠灯的掠射轮廓光）
-      float rimL=pow(sat(1.-abs(dot(n0,-rd))),4.)*sat(dot(n0,L1)*.8+.3);
+      float rimL=pow(max(1.-abs(dot(n0,-rd)),1e-6),4.)*sat(dot(n0,L1)*.8+.3);
       float lip=smoothstep(BR-.0026,BR-.0012,r);                      // 只在包边最外缘
       base+=LC*rimL*lip*1.1;
+      base+=vec3(.018,.014,.023)*g*(.25+.75*ndv);
+      base+=LC*edge*.023*(.75+.25*rib);
       float F=fresnel(n,rd,.04);
       d0=reflect(rd,n); w0=F*mix(.02,.14,1.-rough)*(.6+.4*g); ek=.5;
     }
@@ -651,12 +678,15 @@ void mainImage(out vec4 O,vec2 fc){
   // 镜头水珠：暗色弯月边 + 高光
   if(lensM>0.){
     float r=min(lr,1.);
+    float shock=exp(-iP[1].w*23.);
     col*=mix(1.,.55+.45*smoothstep(.97,.75,r),lensM);
     col*=mix(1.,1.25,lensM);
     vec2 lq=(suv-lc)/max(lensR,1e-3);
     col+=vec3(.95,.9,1.)*smoothstep(.16,.0,length(lq-vec2(-.34,.42)))*1.6*lensM;
     col+=vec3(.8,.85,1.)*smoothstep(.85,1.,r)*smoothstep(1.02,.97,lr)*.25*lensM*sat(lq.y+.3);
-    depth=mix(depth,.13,lensM);      // 镜头水珠：深度设为对焦距离 → 水珠轮廓清晰（背景散景本身已是柔光盘），避免景深采样的点状噪声
+    col=mix(col,vec3(.07,.13,.21)+vec3(.33,.3,.46)*r,shock*lensM*.34);
+    col+=vec3(.28,.62,.94)*smoothstep(.83,1.,r)*lensM*.19;
+    depth=mix(depth,.19,lensM);      // 镜头水珠：深度设为对焦距离 → 水珠轮廓清晰（背景散景本身已是柔光盘），避免景深采样的点状噪声
   }
   O=vec4(col,depth);
 }
