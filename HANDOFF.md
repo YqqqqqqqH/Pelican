@@ -37,3 +37,10 @@
 打包：`node dev/buildgame.mjs` → `dist/game.html`（单文件，可直接双击）。
 剩余：① 独立评审（新手试玩 / 代码 / 画面）并修正 ② 实测 `dist/game.html` ③ 新建《喙湾》网页（不要覆盖《离地速度》的网页）④ 收尾文档并推送。
 注意：测试里的 `G.run` 不发 `hour` 事件，测收入要用 `G.frame`。声音只做过数据核对，没有真人听过。
+
+## 2026-12-22 进度补充（三）：评审修正
+三路独立评审（wf_96750980-165）共 34 条，已完成。
+- 玩法/任务/镜头类已修正并推送；回归：`sh dev/regress.sh a|b|c`（每行带 ok），主线自动通关：`sh dev/mtest.sh a|b|c`。
+- 画面类由工作流 `wf_5ec8134c-824` 处理（水下、雷暴、日落偏洋红、深夜过暗、帆船进城、脚撑），脚本在会话目录 `workflows/scripts/pelican-city-mood-fix-wf_5ec8134c-824.js`；中断时用 resumeFromRunId 续跑。它改的是 sky/ocean/fx/post/weather/ground/vehicles/mood.js 和 main.js。
+- 注意：`src/game/main.js` 里读档落地修正（空中存档不摔死、清除 immune）和它的改动混在同一文件，等它完成后一起提交。
+剩余：① 收下画面修正，跑 regress/mtest/perf 和《离地速度》回归 ② `node dev/buildgame.mjs` + `node dev/finalgame.mjs` ③ 新建《喙湾》网页（不要覆盖《离地速度》的）④ 收尾推送。
