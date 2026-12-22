@@ -36,7 +36,8 @@ export function createEffects({ scene, world, quality = 2 }) {
   const markers = []; for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(mkG, mkM()); m.visible = false; m.renderOrder = 22; group.add(m); markers.push(m); }
   const marker = (i, on, x, y, z, r = 1.4, h = 2.2, c = 0xffc040) => { const m = markers[i]; m.visible = !!on; if (on) { m.position.set(x, y + .02, z); m.scale.set(r, h, r); m.material.uniforms.uC.value.set(c); } };
   // ── 组合效果 ──
-  const api = { group, soft, hot, decal, setSkid, debris, marker,
+  const ringG = new THREE.TorusGeometry(1, .045, 10, 64), ringL = [0, 1].map(() => { const m = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); m.visible = false; m.frustumCulled = false; m.renderOrder = 23; group.add(m); return m; }), rings = { show(i, x, y, z, yaw, r, c) { const m = ringL[i]; m.visible = true; m.position.set(x, y, z); m.rotation.y = yaw; m.scale.setScalar(r); m.material.color.set(c).multiplyScalar(i ? .7 : 2.6); }, hide(i) { ringL[i].visible = false; } };
+  const api = { rings, group, soft, hot, decal, setSkid, debris, marker,
     smoke(x, y, z, k = 1, dark = .2, up = 1) { soft.emit(x + rr(-.2, .2), y, z + rr(-.2, .2), rr(-.3, .3), up * rr(.7, 1.4), rr(-.3, .3), rr(1.4, 2.8), .25 * k, 1.5 * k, dark, dark, dark, .55, 0, -.2, .6); },
     puff(x, y, z, k = 1, c = .75, vx = 0, vz = 0) { soft.emit(x, y, z, vx + rr(-.5, .5), rr(.1, .6), vz + rr(-.5, .5), rr(.5, 1.1), .12 * k, .8 * k, c, c, c, .38, 0, -.05, 2.2); },
     fire(x, y, z, k = 1) { hot.emit(x + rr(-.3, .3) * k, y, z + rr(-.3, .3) * k, rr(-.2, .2), rr(1, 2.4), rr(-.2, .2), rr(.35, .8), .35 * k, .12 * k, 1, 1, 1, .6, 1, -1, .6); },
