@@ -12,7 +12,7 @@ vec3 W(vec2 u, float f){ vec2 p = u * f, i = floor(p), w = fract(p); float a = 9
 float J(float d, float w){ return smoothstep(0., w, d); }
 void surf(vec2 u, out float h, out vec3 c, out float r, out float ao){ h = 0.; c = vec3(.5); r = .9; ao = 1.; vec2 m = u * uTile; float big = F(u, 3.), fin = F(u + .3, 24.);
 #if UL == 0
-  { vec3 w = W(u, 110.), w2 = W(u + .37, 170.); float st = smoothstep(.62, .15, w.x); h = st * .0028 + smoothstep(.6, .2, w2.x) * .0012 + fin * .001; c = mix(vec3(.040, .041, .044), mix(vec3(.10, .10, .098), vec3(.19, .175, .155), w.z * w.z), st * .72) * (.75 + .5 * big) * (.8 + .4 * fin); ao = .72 + .28 * st; r = .93 - .1 * st; }
+  { vec3 w = W(u, 110.), w2 = W(u + .37, 170.); float st = smoothstep(.62, .15, w.x); h = st * .0017 + smoothstep(.6, .2, w2.x) * .0011 + fin * .001; c = mix(vec3(.040, .041, .044), mix(vec3(.10, .10, .098), vec3(.19, .175, .155), w.z * w.z), st * .56) * (.75 + .5 * big) * (.8 + .4 * fin); ao = .72 + .28 * st; r = .93 - .1 * st; }
 #elif UL == 1
   { vec2 q = u + (vec2(F(u, 7.), F(u + .5, 7.)) - .5) * .09; vec3 w = W(q, 5.), a = W(q + .21, 26.); float cr = smoothstep(.022, .0, w.y - w.x) * smoothstep(.42, .55, N(u + .1, 6.)), al = smoothstep(.09, .01, a.y - a.x) * smoothstep(.70, .80, F(u + .7, 5.)); float oil = 0.; { vec3 o = W(u + .63, 11.); oil = smoothstep(.34, .05, o.x + (fin - .5) * .28) * step(.62, o.z); } c = vec3(max(cr, al), F(u + .2, 6.), oil); h = 0.; r = F(u + .45, 18.); }
 #elif UL == 2
@@ -28,7 +28,7 @@ void surf(vec2 u, out float h, out vec3 c, out float r, out float ao){ h = 0.; c
 #elif UL == 7
   { float rp = sin((m.y * 1.0 + m.x * .0 + (F(u, 4.) - .5) * 2.2) * 6.2831853 * 2.) * .5 + .5, g = H(floor(u * 1024.)), l = F(u + .4, 8.); h = rp * .006 * smoothstep(.35, .6, big) + l * .03 + g * .0009; vec3 sh = W(u, 34.); float s = smoothstep(.13, .07, sh.x) * step(.93, sh.z); c = mix(vec3(.55, .455, .315), vec3(.66, .565, .41), l) * (.88 + .2 * g); c = mix(c, vec3(.80, .74, .66), s); h += s * .006; ao = .8 + .2 * l; r = .95; }
 #elif UL == 8
-  { vec3 w = W(u, 46.), z = W(u + .4, 90.); float a = smoothstep(.55, .1, w.x), b = smoothstep(.55, .15, z.x); h = max(a * .014, b * .006) + big * .02; c = mix(vec3(.17, .135, .095), mix(vec3(.33, .29, .235), vec3(.24, .23, .22), w.z), max(a, b * .6)) * (.7 + .6 * big); ao = .5 + .5 * max(a, b); r = .95; }
+  { vec3 w = W(u, 84.), z = W(u + .4, 150.); float a = smoothstep(.55, .1, w.x), b = smoothstep(.55, .15, z.x); h = max(a * .008, b * .004) + big * .006; c = mix(vec3(.17, .135, .095), mix(vec3(.33, .29, .235), vec3(.24, .23, .22), w.z), max(a, b * .6)) * (.9 + .2 * big); ao = .5 + .5 * max(a, b); r = .95; }
 #elif UL == 9
   { float n = 20., x = u.x * n, i = floor(x), f = fract(x), seg = u.y * 1. + H(vec2(i, 1.)), yy = fract(seg); float e = min(f, 1. - f) * .2, ey = min(yy, 1. - yy) * 4.; float d = min(e, ey), k = J(d - .004, .008), v = H(vec2(i, 7.)); float gr = N2(u + vec2(0., v), vec2(320., 10.)) * .6 + N2(u + vec2(F(u, 8.) * .012, v), vec2(120., 5.)) * .4; h = k * .012 + gr * .0025 + (v - .5) * .004; c = mix(vec3(.30, .225, .150), vec3(.42, .345, .255), v) * (.62 + .7 * gr) * (.85 + .3 * big); vec2 nl = vec2(abs(abs(f - .5) - .3) * .2, abs(fract(u.y * 4. + .06) - .06) * 1.); float na = smoothstep(.010, .006, length(nl)); c = mix(c, vec3(.05), na); c = mix(vec3(.025), c, k); ao = .4 + .6 * J(d, .02); r = .82 - .1 * gr; }
 #elif UL == 10
