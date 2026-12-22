@@ -115,13 +115,14 @@ ${SKY_MAP_GLSL}
 float rm(float x, float a, float b){ return clamp((x - a) / (b - a), 0., 1.); }
 float hg(float m, float g){ return .0795775 * (1. - g*g) / pow(1. + g*g - 2.*g*m, 1.5); }
 // 天气：覆盖率与云顶高度
+uniform float uOver;
 vec2 weather(vec2 p){ vec2 q = p - uOff;
   float a = textureLod(tN, vec3(q / 46., uSeed), 0.).a, b = textureLod(tN, vec3(q / 15.5 + .37, uSeed + .41), 0.).a;
   float r = length(p);
   float c = a * .62 + b * .5 - .06;
-  c = smoothstep(.45, .74, c);
+  float raw = c; c = smoothstep(.45, .74, c);
   c *= smoothstep(5.5, 13., r) * mix(1., .62, smoothstep(24., 55., r));
-  float az = atan(p.x, p.y) - .40; c *= 1. - .85 * exp(-az * az / .035);        // 落日方向留一道窗
+  float az = atan(p.x, p.y) - .40; c *= 1. - .85 * exp(-az * az / .035); c = mix(c, .35 + .65 * smoothstep(.22, .55, raw), uOver);        // 落日方向留一道窗
           // 头顶放晴，远处成带
   return vec2(c, rm(b * .75 + a * .4, .35, .8)); }
 float density(vec3 p, float alt, bool fine, float lod){ // lod：像素足迹（km）的 log2
@@ -251,7 +252,7 @@ export function createSky({ renderer, scene, quality = 2 }) {
   const mk = () => new THREE.WebGLRenderTarget(CW, CH, rtOpt({ wrapS: THREE.RepeatWrapping }));
   let cA = mk(), cB = mk(), cC = mk(), tA = 0, tB = 0, tC = 0, strip = 0, fast = 1;
   const bakedL = new THREE.Vector3(9, 9, 9), buildL = new THREE.Vector3(), lastSD = new THREE.Vector3(0, 1, 0);
-  const cloudMat = pass.mat(CLOUD_FRAG, { tN: { value: rtN.texture }, uL: { value: new THREE.Vector3() }, uOff: { value: new THREE.Vector2() }, uSeed: { value: .27 } },
+  const cloudMat = pass.mat(CLOUD_FRAG, { tN: { value: rtN.texture }, uL: { value: new THREE.Vector3() }, uOff: { value: new THREE.Vector2() }, uSeed: { value: .27 }, uOver: { value: 0 } },
     { STEPS: [260, 400, 620][quality] || 620, PIXA: (6.2832 / CW * 1.1).toFixed(6), STEPK: ['.017', '.011', '.0078'][quality] || '.0078' });
   const su = { tSky: { value: rtSky.texture }, tCA: { value: null }, tCB: { value: null }, tCir: { value: rtCir.texture }, uBlend: { value: 0 }, uAgeA: { value: 0 }, uAgeB: { value: 0 }, uCirT: { value: 0 }, uCirAmt: { value: .55 },
     uCW: { value: WIND }, uCloudSun: { value: new THREE.Color() }, uCloudAmb: { value: new THREE.Color() }, uCirSun: { value: new THREE.Color() }, uCirAmb: { value: new THREE.Color() }, uLight: U.uSunDir };
@@ -351,6 +352,7 @@ export function createSky({ renderer, scene, quality = 2 }) {
     c1.sub(c0).multiplyScalar(1 / Math.max(w, .3)).multiplyScalar(.8).add(c0); c1.r = Math.max(0, c1.r); c1.g = Math.max(0, c1.g); c1.b = Math.max(0, c1.b); add(outG, c1);
     look(0, el, c1).multiply(E); add(outZ, c1); look(11, el, c1).multiply(E); add(outA, c1); }
   const plus = (a, b) => a.add(b);
+  let over = 0; let overE = 0; const setOvercast = k => { if (Math.abs(k - overE) > .15) { overE = k; envWant = true; } over = k; cloudMat.uniforms.uOver.value = k; };
   function setTime(h) {
     time = ((h % 24) + 24) % 24;
     const a = PI * (18.6 - time) / 12.6; // 距日落的弧
@@ -384,6 +386,7 @@ export function createSky({ renderer, scene, quality = 2 }) {
     if (useMoon) { uc.multiplyScalar(.62); su.uCloudSun.value.copy(uc); su.uCirSun.value.copy(uc); } else { look(7, sunEl, su.uCloudSun.value).lerp(look(6, sunEl, c1), .4 * smooth(-1, 2, sunEl)).multiply(uE.sun.value); look(8, sunEl, su.uCirSun.value).multiply(uE.sun.value); }
     look(9, sunEl, c0).multiply(uE.sun.value); look(9, moonEl, c1).multiply(uE.moon.value); c0.add(c1).add(ag); 
     su.uCloudAmb.value.copy(amb).lerp(c0, .35).multiplyScalar(.92); su.uCloudAmb.value.r += uc.r * .012 * Math.max(0, U.uSunDir.value.y); su.uCloudAmb.value.g += uc.g * .013 * Math.max(0, U.uSunDir.value.y); su.uCloudAmb.value.b += uc.b * .012 * Math.max(0, U.uSunDir.value.y);
+    if (over > 0) { const k = 1 - .90 * over, ln = lum(U.uSkyHorizon.value) * (1 - .42 * over), zn = lum(Z) * (1 - .1 * over); uc.multiplyScalar(k); sun.intensity *= k; su.uCloudSun.value.multiplyScalar(1 - .72 * over); su.uCloudAmb.value.multiplyScalar(1 - .35 * over); c1.setRGB(ln * .93, ln, ln * 1.08); U.uSkyHorizon.value.lerp(c1, over * .9); U.uSunGlow.value.lerp(U.uSkyHorizon.value, over); c1.setRGB(zn * .85, zn, zn * 1.15); Z.lerp(c1, over * .8); }
     su.uCirAmb.value.copy(amb);
     // 日月盘
     if (sunEl > -1.2) { look(6, Math.max(sunEl, .25), domeU.uSunDisc.value); const g = domeU.uSunDisc.value; domeU.uAureole.value.copy(g).multiplyScalar(E0 * expo * smooth(-1.2, .5, sunEl)); g.multiplyScalar(E0 * expo * 15); g.r = Math.min(g.r, 160); g.g = Math.min(g.g, 160); g.b = Math.min(g.b, 160); } else domeU.uSunDisc.value.setRGB(0, 0, 0);
@@ -437,7 +440,7 @@ export function createSky({ renderer, scene, quality = 2 }) {
   }
   
   const setExtent = e => { if (e === EXT) return; EXT = e; texel = 2 * EXT / SM; Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e }); sun.shadow.camera.updateProjectionMatrix(); const k = e / EXT0; sun.shadow.bias = -.00012 * Math.sqrt(k); sun.shadow.normalBias = .014 * k; sun.shadow.radius = (quality > 1 ? 2.2 : 1.4) / Math.sqrt(k); };
-  const api = { group, sun, setExtent, setTime, get time() { return time; }, get sunElevation() { return sunEl; }, update, envDirty: true, uniforms: su, debug: { table, look, uE } };
+  const api = { group, sun, setExtent, setOvercast, setTime, get time() { return time; }, get sunElevation() { return sunEl; }, update, envDirty: true, uniforms: su, debug: { table, look, uE } };
   setTime(16.8);
   return api;
 }

@@ -613,6 +613,7 @@ export function createTerrain({ track, quality = 2, renderer }) {
   const paths = [{ pts: lane, w: 1.5 }, { pts: [[-28, -163], [-30, -178], [-22, -192], [-27, -210]], w: 1.3 }, { pts: [[31, 77], [42, 80], [50, 84]], w: 1 }, { pts: [[24, 90], [10, 88], [5, 85]], w: .9 }];
   const F = buildHeight(track, pads, paths); lap('height');
   const { H, rd, cd, at, dirt } = F, M = NG * NG, R = rng(1717);
+  const solids = []; // 房屋占地 [x,z,yaw,w,d,h]，供玩法碰撞
   const near = (x, z) => track.nearest(x, z);
 
   // ── 礁石与海蚀柱落点（影响高度场，供浅水/泡沫） ──
@@ -751,7 +752,7 @@ export function createTerrain({ track, quality = 2, renderer }) {
     const G3 = new Geo(); { const r = rng(3); G3.rod(V3(0, -.4, 0), V3(0, .78, 0), .062, C.grey, 0, .2, 10, .055); G3.rod(V3(-.03, .66, -.12), V3(.0, .66, 2.52), .045, C.wood, 0, .7, 9, .04); G3.rod(V3(-.03, .36, -.1), V3(.0, .34, 2.5), .04, C.wood, 0, .4, 9, .036); for (const y of [.66, .36]) for (let k = 0; k < 4; k++) G3.rod(V3(-.075, y - .05 + k * .022, -.04), V3(.07, y - .04 + k * .022, .05), .009, C.rope, 8, .5, 5); }
     const I = (G, l) => { const m = instanced(G.build(), mats.propI, l, group); stats.propVerts += G.count; return m; }; I(G1, bol); I(G2, wal); I(G3, rail); }
   { // 渔村
-    const G = new Geo(), r = rng(808); HS.forEach((a, i) => house(G, a[0], at(a[0], a[1]), a[1], a[2], a[3], a[4], a[5], { col: a[6] || C.stone, stone: !a[6], sh: [C.blue, C.green, C.teal, C.red][i % 4] }));
+    HS.forEach(a => solids.push([a[0], a[1], a[2], a[3], a[4], a[5] + 1.2])); solids.push([27, 61, Math.PI / 2, 8, 5, 5.4], [LIGHTHOUSE.x, LIGHTHOUSE.z, 0, 4.2, 4.2, 19], [LIGHTHOUSE.x + 12, LIGHTHOUSE.z + 7, .35, 7, 5, 4]); const G = new Geo(), r = rng(808); HS.forEach((a, i) => house(G, a[0], at(a[0], a[1]), a[1], a[2], a[3], a[4], a[5], { col: a[6] || C.stone, stone: !a[6], sh: [C.blue, C.green, C.teal, C.red][i % 4] }));
     // 小教堂
     { const x = 27, z = 61, y = at(x, z); house(G, x, y, z, Math.PI / 2, 8, 5, 4.6, { col: C.white, pitch: .55 }); G.box(trs(x, y + 4.2, z + 5.2), 2.4, 10, 2.4, C.white, 2, .3); for (const s of [-1, 1]) for (const t of [-1, 1]) G.box(trs(x + s * .95, y + 10.1, z + 5.2 + t * .95), .5, 2.2, .5, C.white, 2, .3); G.box(trs(x, y + 11.35, z + 5.2), 2.7, .3, 2.7, C.stone, 6, .4); G.add(new THREE.ConeGeometry(1.75, 1.6, 4, 1), trs(x, y + 12.3, z + 5.2, 0, Math.PI / 4), C.ochre, 4, .5); G.add(new THREE.SphereGeometry(.42, 16, 10, 0, 6.3, 0, 1.8), trs(x, y + 10.2, z + 5.2, 0, 0, 0, 1, 1.25, 1), [.28, .19, .06], 5, .4); G.box(trs(x, y + 13.6, z + 5.2), .07, 1.1, .07, C.dark, 5, .5); G.box(trs(x, y + 13.8, z + 5.2), .5, .07, .07, C.dark, 5, .5); }
     // 石砌挡墙（随坡）、晾衣绳、陶罐、遮阳棚
@@ -791,5 +792,5 @@ export function createTerrain({ track, quality = 2, renderer }) {
     sun.update(U.uSunDir.value); const night = U.uNight.value; beam.visible = night > .02; if (beam.visible) { ang += dt * .55; beam.rotation.y = ang; }
     camera.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1; for (let i = 0; i < wraps.length; i++) { const w = wraps[i], cx = camera.matrixWorld.elements[12], cz = camera.matrixWorld.elements[14]; w.u.uCam.value.set(cx, cz, 0); }
   }
-  return { group, trees, heightAt: at, update, stats, lighthouse: V3(LIGHTHOUSE.x, lhY + 18.75, LIGHTHOUSE.z), textures: tex, coastDistance: (x, z) => { const i = Math.round((x - X0) / CELL), j = Math.round((z - Z0) / CELL); return i < 0 || j < 0 || i >= NG || j >= NG ? -200 : cd[j * NG + i]; }, heightTexture: { texture: tH, x0: X0, z0: Z0, size: SIZE, n: NG } };
+  return { group, trees, solids, heightAt: at, update, stats, lighthouse: V3(LIGHTHOUSE.x, lhY + 18.75, LIGHTHOUSE.z), textures: tex, coastDistance: (x, z) => { const i = Math.round((x - X0) / CELL), j = Math.round((z - Z0) / CELL); return i < 0 || j < 0 || i >= NG || j >= NG ? -200 : cd[j * NG + i]; }, heightTexture: { texture: tH, x0: X0, z0: Z0, size: SIZE, n: NG } };
 }

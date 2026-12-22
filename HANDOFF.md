@@ -14,7 +14,7 @@
 |---|---|
 | 1 地图数据层 src/game/map.js | 完成 |
 | 2 第一批模块：buildings / ground / vehicles / birds | 进行中：后台工作流 wf_ae0c45ed-bfc（中断后各模块看 docs/notes/<模块>.md 与 git log 接着做） |
-| 3 主程序骨架：game.html main physics player combat save weather | 未开始 |
+| 3 主程序骨架：game.html、src/game/{main,world,vehphys,player,pelbody,combat,cam,input,weather,garage,effects}.js | 代码已写，待联调（ai/sound/ui/missions 目前是一行占位） |
 | 4 第二批模块：pelbody / ai / sound / ui | 未开始 |
 | 5 任务与剧情 missions.js | 未开始 |
 | 6 实玩测试、性能、打磨 | 未开始 |
