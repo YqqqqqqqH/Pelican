@@ -136,7 +136,7 @@ void main(){ float lv = position.y, s = S0 * exp2(lv); vec2 g = position.xz, bas
 }`;
 const OFRAG = /* glsl */`
 ${GLSL_NOISE}${GLSL_ATMOS}${SKY_MAP_GLSL}${SURF_COMMON}
-uniform sampler2D tS0, tS1, tS2, tFoam, tCau, uPano, uSkyMap, tRef; uniform vec3 uSunColor, uAmb, uRider; uniform vec2 uWind; uniform float uTime, uRefOn; uniform mat4 uRefM; uniform vec3 uRock; uniform vec4 uOb[4]; uniform float uObT[4]; uniform int uObN;
+uniform sampler2D tS0, tS1, tS2, tFoam, tCau, uPano, uSkyMap, tRef; uniform vec3 uSunColor, uAmb, uRider; uniform vec2 uWind; uniform float uTime, uRefOn; uniform mat4 uRefM; uniform vec3 uRock; uniform vec4 uOb[4]; uniform float uObT[4]; uniform int uObN; uniform float uUnder, uOvc;
 varying vec3 vW; varying vec2 vP; varying float vH;
 #define PI 3.14159265
 float hOnly(vec2 p){ vec2 uv = (p - uHR.xy) * uHR.zw; return (uv.x < .02 || uv.y < .02 || uv.x > .98 || uv.y > .98) ? -45. : textureLod(tHM, uv, 0.).r; }
@@ -155,6 +155,10 @@ void main(){
   vec3 N = normalize(vec3(-sl.x, 1., -sl.y));
   // 掠射时可见的波面整体朝向观察者
   vec2 vh = V.xz / max(length(V.xz), 1e-4); float tl = min(sg2 / max(V.y, .02), sg * .85); vec3 Nr = normalize(N + vec3(vh.x, 0., vh.y) * tl);
+  if (uUnder > .5) { // 镜头在水下：仰望水面，斯涅尔窗内是折射的天，窗外是全反射的水色（默认关闭）
+    vec3 n = normalize(vec3(sl.x * 1.15, -1., sl.y * 1.15)); float ci = max(dot(V, n), .02); vec3 t = refract(-V, n, 1.333); float ins = dot(t, t) > .01 ? 1. : 0., Fi = ins > .5 ? .02 + .98 * pow(1. - clamp(-dot(t, n), 0., 1.), 5.) : 1.; vec3 E = uSunColor * max(Ld.y, 0.) + uAmb * PI;
+    vec3 wat = mix(vec3(.010, .105, .125), vec3(.030, .20, .195), smoothstep(-.35, .35, dot(sl, vec2(.8, .6)))) * E / PI, col = wat; if (ins > .5) { t.y = max(t.y, .02); t = normalize(t); vec3 sk = textureLod(uPano, skyUV(t), 1.5).rgb * vec3(.66, .92, .96); float m = max(dot(t, Ld), 0.); sk += uSunColor * (pow(m, 900.) * 14. + pow(m, 60.) * .55 + pow(m, 8.) * .10); col = mix(sk, wat, Fi); }
+    gl_FragColor = vec4(col, 1.); return; }
   float NVr = dot(Nr, V); if (NVr < .04) { Nr = normalize(Nr + V * (.04 - NVr)); NVr = .04; }
   float F = .02 + .98 * pow(1. - NVr, 5. * exp(-2.69 * sg)) / (1. + 22.7 * sg2 / max(sqrt(sg), 1e-3));
   vec3 R = reflect(-V, Nr); R.y = abs(R.y) + .006; R = normalize(R);
@@ -197,6 +201,7 @@ void main(){
     float cl = log2(1. + d2 * .8) + max(0., log2(dist * .02)); vec2 cu = bp + Ld.xz / max(Ld.y, .3) * d2 * .5; float ca = min(textureLod(tCau, cu / 3.7, cl).r, textureLod(tCau, rt * cu / 5.3 + .4, cl).r); ca = mix(1., .55 + ca * 3.1, smoothstep(.08, .5, d2) * exp(-d2 * .13) * smoothstep(90., 30., dist));
     vec3 Lb = bed / PI * (Es * shade * exp(-KD * d2 * 1.15) * ca + Ea * exp(-KD * d2 * 1.3)); vec3 Tp = exp(-KD * path);
     vec3 mid = vec3(.010, .085, .092) * E / PI; vec3 wc = mix(mid, body, smoothstep(1., 14., d2)); body = mix(Lb * Tp + wc * (1. - exp(-path * vec3(.30, .22, .20))), body, smoothstep(14., 26., d2)); }
+  if (uOvc > 0.) body = mix(body, dot(body, vec3(.21, .72, .07)) * vec3(.62, .95, 1.02), uOvc * .62);
   sun = uSunColor * min(spec, 60.) * shade;
   vec3 col = mix(body, refl, F) + sun;
   // 泡沫
@@ -211,7 +216,7 @@ void main(){
   float thick = smoothstep(.35, 1., fo * cov); float bub = mix(.72 + .28 * fB.g, 1., thick); vec3 fc = vec3(.86, .88, .88) * bub * (uSunColor * shade * (max(dot(normalize(vec3(-sl.x, 1.6, -sl.y)), Ld), 0.) * .85 + .10) / PI + uAmb * .95);
   body = mix(body, vec3(.03, .20, .20) * E / PI, clamp(cov, 0., 1.) * .35); col = mix(col, fc, fo * mix(.62, .97, thick));
   // 空气透视；足够远时取天空图本身的地平线颜色，海天无缝
-  vec3 a0 = applyAtmos(vec3(0.), vW, cameraPosition); float T = applyAtmos(vec3(1.), vW, cameraPosition).g - a0.g; vec3 hz = textureLod(uSkyMap, skyUV(normalize(vec3(-V.x, .004, -V.z))), 0.).rgb;
+  vec3 a0 = applyAtmos(vec3(0.), vW, cameraPosition); float T = applyAtmos(vec3(1.), vW, cameraPosition).g - a0.g; vec3 hz = textureLod(uSkyMap, skyUV(normalize(vec3(-V.x, .004, -V.z))), 0.).rgb; if (uOvc > 0.) hz = mix(hz, uSkyHorizon, uOvc);
   col = col * T + mix(a0, hz * (1. - T), smoothstep(.75, .05, T));
   float al = uHas > 0. ? max(smoothstep(.0, .22, dep), fo * smoothstep(-.02, .05, dep)) : 1.;
   gl_FragColor = vec4(col, al);
@@ -291,7 +296,7 @@ export function createOcean({ renderer, scene, track, terrain = null, quality = 
   const mat = new THREE.ShaderMaterial({ vertexShader: OVERT, fragmentShader: OFRAG, transparent: true, depthWrite: true, side: THREE.DoubleSide, forceSinglePass: true,
     defines: { S0: S0.toFixed(4), HN: HN.toFixed(1), NN: N.toFixed(1), RN: RN.toFixed(1), LAST: LAST.toFixed(1), ...(renderer.capabilities.reversedDepthBuffer ? { REVZ: 1 } : {}) },
     uniforms: { ...U, ...SKY, ...vals(['tD0', 'tD1', 'tD2', 'tS0', 'tS1', 'tS2', 'tRip', 'tRef']), tHM: { value: hmTex }, uHR: { value: new THREE.Vector4(hx0 - .5, hz0 - .5, 1 / HS, 1 / HS) }, uRip: { value: new THREE.Vector3() }, uHas: { value: 0 }, uCam: { value: new THREE.Vector3() },
-      tFoam: { value: rtFoam.texture }, tCau: { value: rtCau.texture }, uRider: { value: new THREE.Vector3() }, uRefOn: { value: 0 }, uRefM: { value: new THREE.Matrix4() }, uOb: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uObT: { value: [0, 0, 0, 0] }, uObN: { value: 0 }, uRock: { value: new THREE.Color(.21, .185, .15) } } });
+      tFoam: { value: rtFoam.texture }, tCau: { value: rtCau.texture }, uRider: { value: new THREE.Vector3() }, uRefOn: { value: 0 }, uRefM: { value: new THREE.Matrix4() }, uOb: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uObT: { value: [0, 0, 0, 0] }, uObN: { value: 0 }, uRock: { value: new THREE.Color(.21, .185, .15) }, uUnder: { value: 0 }, uOvc: { value: 0 } } });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -5; mesh.matrixAutoUpdate = false; group.add(mesh); scene.add(group);
 
   // ---------- 骑手倒影（可选） ----------
@@ -328,5 +333,5 @@ export function createOcean({ renderer, scene, track, terrain = null, quality = 
   // 立在水里的盒状物 [x, z, 半宽x, 半宽z, 顶高]，最多 4 个：给出接触泡沫、倒影与日影
   function setObstacles(list) { list.slice(0, 4).forEach((o, i) => { mat.uniforms.uOb.value[i].set(o[0], o[1], o[2], o[3]); mat.uniforms.uObT.value[i] = o[4]; }); mat.uniforms.uObN.value = Math.min(4, list.length); }
   if (terrain) setTerrain(terrain); if (terrain?.piers) setObstacles(terrain.piers);
-  return { group, mesh, material: mat, heightAt, normalAt, update, disturb, setTerrain, setReflected, setObstacles, get time() { return time; }, stats: { sc: mss0, mss: specs.map(s => s.mss), std: specs.map(s => Math.sqrt(s.v)), tris: geo.index.count / 3, verts: geo.attributes.position.count } };
+  return { group, mesh, material: mat, caustics: rtCau.texture, heightAt, normalAt, update, disturb, setTerrain, setReflected, setObstacles, get time() { return time; }, stats: { sc: mss0, mss: specs.map(s => s.mss), std: specs.map(s => Math.sqrt(s.v)), tris: geo.index.count / 3, verts: geo.attributes.position.count } };
 }

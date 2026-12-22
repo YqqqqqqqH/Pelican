@@ -552,7 +552,7 @@ function boatGeometry() { // 约 11m 单桅纵帆船，水线 y=0，船头 +Z
 }
 
 // ───────────────────────── 主体 ─────────────────────────
-export function createFX({ scene, track, ocean = null, terrain = null, quality = 1 } = {}) {
+export function createFX({ scene, track, ocean = null, terrain = null, quality = 1, boatLanes = null, boatOk = null } = {}) {
   const Q = quality, group = new THREE.Group(); group.name = 'fx'; scene && scene.add(group);
   const R = rng(9137), rnd = (a, b) => a + (b - a) * R(), gauss = () => (R() + R() + R() - 1.5) * .8165;
   const T = { value: 0 }, res = { value: new THREE.Vector2(1920, 1080) };
@@ -711,10 +711,10 @@ export function createFX({ scene, track, ocean = null, terrain = null, quality =
 
   // ── 帆船 ──
   const NB = 3, bMesh = flock(boatGeometry(), NB, 1, 1, 0), boats = [{ a: 1.25, r: 330, w: 2.6 }, { a: 2.15, r: 520, w: 2.1 }, { a: .35, r: 640, w: 3.1 }]; const qY = new THREE.Quaternion();
-  function stepBoats(dt, t) { for (let i = 0; i < NB; i++) { const b = boats[i]; b.a += dt * b.w / b.r * (i === 1 ? -1 : 1); const x = centerX + Math.cos(b.a) * b.r * 1.15, z = centerZ + Math.sin(b.a) * b.r, dr = i === 1 ? -1 : 1, hx = -Math.sin(b.a) * 1.15 * dr, hz = Math.cos(b.a) * dr, yaw = Math.atan2(hx, hz), e = 4;
+  function stepBoats(dt, t) { for (let i = 0; i < NB; i++) { const b = boats[i]; b.a += dt * b.w / b.r * (i === 1 ? -1 : 1); const N = boatLanes && boatLanes[i], rx = N ? N.rx : b.r * 1.15, rz = N ? N.rz : b.r, dr = i === 1 ? -1 : 1, x = (N ? N.x : centerX) + Math.cos(b.a) * rx, z = (N ? N.z : centerZ) + Math.sin(b.a) * rz, hx = N ? -Math.sin(b.a) * rx * dr : -Math.sin(b.a) * 1.15 * dr, hz = N ? Math.cos(b.a) * rz * dr : Math.cos(b.a) * dr, yaw = Math.atan2(hx, hz), e = 4;
       const hl = Math.hypot(hx, hz), ux = hx / hl, uz = hz / hl, hF = seaAt(x + ux * e, z + uz * e), hB = seaAt(x - ux * e, z - uz * e), hL = seaAt(x + uz * 2, z - ux * 2), hR = seaAt(x - uz * 2, z + ux * 2);
       b.pit = damp(b.pit || 0, Math.atan2(hB - hF, 2 * e) * .8 + .018 * Math.sin(t * .9 + i * 2), 2, dt); b.rol = damp(b.rol || 0, Math.atan2(hL - hR, 4) * .5 - .16 - .035 * Math.sin(t * .63 + i), 1.5, dt); b.y = damp(b.y || 0, (hF + hB + hL + hR) / 4 + .06 * Math.sin(t * .8 + i), 2.5, dt);
-      qY.setFromAxisAngle(UP, yaw); eA.set(b.pit, 0, b.rol); qB.setFromEuler(eA); qY.multiply(qB); M.compose(tgt.set(x, b.y, z), qY, sA.setScalar(1.05)); bMesh.setMatrixAt(i, M); } bMesh.instanceMatrix.needsUpdate = true; }
+      qY.setFromAxisAngle(UP, yaw); eA.set(b.pit, 0, b.rol); qB.setFromEuler(eA); qY.multiply(qB); M.compose(tgt.set(x, b.y, z), qY, sA.setScalar(boatOk && !boatOk(x, z, ux, uz) ? 0 : 1.05)); bMesh.setMatrixAt(i, M); } bMesh.instanceMatrix.needsUpdate = true; }
 
   // ── 蝴蝶 ──
   const NBf = Q >= 1 ? 8 : 4, fly = [], bfMesh = flock(butterflyGeometry(), NBf, .0012, .034, 0); for (let i = 0; i < NBf; i++) { fly.push({ p: V3(0, -99, 0), v: V3(0, 0, 1), h: V3(), n: rnd(0, 99), ph: 0, on: false, gy: 0, gt: 0, d: V3(0, 0, 1) }); bfMesh.iG.setW(i, i % 3 + .01); }

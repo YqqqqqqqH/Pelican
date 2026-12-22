@@ -43,7 +43,7 @@ export function createPost(renderer, camera) {
       c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); float g = ign(gl_FragCoord.xy + mod(uTimeS * 61., 97.) * 5.588) - .5; c += g * .018; gl_FragColor = vec4(c * uFade, 1.); }`, { ...shared, tC: { value: null }, tB: { value: upR[0].texture }, uExp: { value: 1 }, toneMappingExposure: { value: 1 }, uTimeS: { value: 0 }, uFade: { value: 1 }, uBloom: { value: .075 }, uSun: { value: new THREE.Vector2() }, uSunC: { value: new THREE.Vector3() }, uNightP: U.uNight });
   const pass = (m, t) => { quad.material = m; renderer.setRenderTarget(t); renderer.render(sc, cam); };
   let W = 4, H = 4; const vpM = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), rPrev = new THREE.Matrix4(), v = new THREE.Vector3(); let has = false;
-  return { target: main, own: shared.uOwn.value, opts: { ao: true, mb: true, dof: true }, exposure: 1, fade: 1, aperture: 0, focus: 4, shutter: .5,
+  return { target: main, hook: null, shafts: 1, shared, COMMON, makeMat: M, own: shared.uOwn.value, opts: { ao: true, mb: true, dof: true }, exposure: 1, fade: 1, aperture: 0, focus: 4, shutter: .5,
     setSize(w, h) { W = w; H = h; for (const t of [main, a, b]) t.setSize(w, h); ao.setSize(w >> 1, h >> 1); for (let i = 0; i < N; i++) { const x = Math.max(2, w >> (i + 1)), y = Math.max(2, h >> (i + 1)); down[i].setSize(x, y); upR[i].setSize(x, y); } },
     cut() { has = false; },
     render(scene, riderMat, dt, dtRef) {
@@ -54,10 +54,11 @@ export function createPost(renderer, camera) {
       if (this.opts.ao) pass(mAO, ao); else { renderer.setRenderTarget(ao); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.setClearColor(0, 1); }
       mMB.uniforms.uShutter.value = this.opts.mb ? this.shutter * Math.min(2, (1 / 60) / Math.max(dt, 1e-3)) : 0; pass(mMB, a); let cur = a;
       if (this.opts.dof && this.aperture > .02) { mDOF.uniforms.uFocus.value = this.focus; mDOF.uniforms.uAper.value = this.aperture; pass(mDOF, b); cur = b; }
+      if (this.hook) { const t = cur === a ? b : a; this.hook.uniforms.tC.value = cur.texture; pass(this.hook, t); cur = t; } // 可选的全屏介质（水下）
       let src = cur; for (let i = 0; i < N; i++) { mDn.uniforms.tC.value = src.texture; mDn.uniforms.uPx.value.set(1 / src.width, 1 / src.height); mDn.uniforms.uFirst.value = i ? 0 : 1; pass(mDn, down[i]); src = down[i]; }
       let up = down[N - 1]; for (let i = N - 2; i >= 0; i--) { mUp.uniforms.tC.value = up.texture; mUp.uniforms.tB.value = down[i].texture; mUp.uniforms.uPx.value.set(1 / up.width, 1 / up.height); pass(mUp, upR[i]); up = upR[i]; }
       const o = mOut.uniforms; o.tC.value = cur.texture; o.uExp.value = this.exposure; o.uFade.value = this.fade; o.uTimeS.value = (o.uTimeS.value + .0167) % 100;
-      v.copy(U.uSunDir.value).multiplyScalar(1000).add(camera.position).project(camera); const facing = v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 1.6; o.uSun.value.set(v.x * .5 + .5, v.y * .5 + .5); const g = U.uSunGlow.value, k = facing ? (1 - U.uNight.value) * Math.max(0, 1 - Math.max(0, Math.max(Math.abs(v.x), Math.abs(v.y)) - 1) / .6) : 0; o.uSunC.value.set(g.r * k, g.g * k, g.b * k);
+      v.copy(U.uSunDir.value).multiplyScalar(1000).add(camera.position).project(camera); const facing = v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 1.6; o.uSun.value.set(v.x * .5 + .5, v.y * .5 + .5); const g = U.uSunGlow.value, k = facing ? (1 - U.uNight.value) * Math.max(0, 1 - Math.max(0, Math.max(Math.abs(v.x), Math.abs(v.y)) - 1) / .6) * this.shafts : 0; o.uSunC.value.set(g.r * k, g.g * k, g.b * k);
       pass(mOut, null);
     } };
 }
