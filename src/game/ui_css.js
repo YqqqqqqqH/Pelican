@@ -8,7 +8,7 @@ position:absolute;left:0;top:0;font-family:"Microsoft YaHei","PingFang SC","Noto
 .tag{background:var(--yel);color:var(--ink);clip-path:polygon(16px 0,100% 0,100% 100%,16px 100%,0 50%)}.tag:before{content:"";position:absolute;left:13px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:9px;background:var(--ink)}
 .tick{background:var(--paper);color:var(--ink);-webkit-mask:radial-gradient(circle at 0 9px,#0000 4.5px,#000 5px) 0 0/100% 18px;mask:radial-gradient(circle at 0 9px,#0000 4.5px,#000 5px) 0 0/100% 18px}
 .ol{text-shadow:0 0 3px #0b2226,0 0 3px #0b2226,1.5px 1.5px 0 #0b2226,-1.5px 1.5px 0 #0b2226,1.5px -1.5px 0 #0b2226,-1.5px -1.5px 0 #0b2226,0 2px 8px #000a}
-kbd{display:inline-block;min-width:23px;padding:0 6px;margin:0 2px;font:700 14px/22px var(--num);text-align:center;color:var(--ink);background:var(--white);border-radius:4px;box-shadow:0 2.5px 0 #7f9a94}
+kbd{display:inline-block;text-shadow:none;-webkit-text-stroke:0;min-width:23px;padding:0 6px;margin:0 2px;font:700 14px/22px var(--num);text-align:center;color:var(--ink);background:var(--white);border-radius:4px;box-shadow:0 2.5px 0 #7f9a94}
 #hud{position:absolute;inset:0;transition:opacity .25s}#hud.off,#hud.dark{opacity:0}
 /* 左下舷窗 */
 #mini{position:absolute;left:22px;bottom:20px;width:214px;height:214px;filter:drop-shadow(0 4px 8px #0008)}#mini canvas{width:100%;height:100%}
