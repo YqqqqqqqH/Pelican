@@ -44,3 +44,10 @@
 - 画面类由工作流 `wf_5ec8134c-824` 处理（水下、雷暴、日落偏洋红、深夜过暗、帆船进城、脚撑），脚本在会话目录 `workflows/scripts/pelican-city-mood-fix-wf_5ec8134c-824.js`；中断时用 resumeFromRunId 续跑。它改的是 sky/ocean/fx/post/weather/ground/vehicles/mood.js 和 main.js。
 - 注意：`src/game/main.js` 里读档落地修正（空中存档不摔死、清除 immune）和它的改动混在同一文件，等它完成后一起提交。
 剩余：① 收下画面修正，跑 regress/mtest/perf 和《离地速度》回归 ② `node dev/buildgame.mjs` + `node dev/finalgame.mjs` ③ 新建《喙湾》网页（不要覆盖《离地速度》的）④ 收尾推送。
+
+## 2026-12-22 进度补充（四）：首个完整版
+- 画面修正（wf_5ec8134c-824）已收下并提交；另修了镜头贴水面时露出干海底（mood.js：镜头跳过水面 ±0.24 m）。
+- 重试任务前先下车再清场（missions.js start），否则偶发留下残骸。
+- 回归全过：regress a/b/c、mtest a/b/c（m3–m8 到结局）、三场比赛、perf 2（5.7–10 ms）、两个打包版。
+- 《喙湾》网页：https://claude.ai/artifact/WqehTTtKKLQLsnxU8ohMoB （slug f1a3f43a-d96b-4d3f-8f27-658166edb706，私有）。更新：`node dev/buildgame.mjs` → 用 publish_files 带 slug + base_version 发布 dist/game.html 为 index.html。
+- 未验证：真人听音效、真实手柄、claude.ai 沙盒内的鼠标锁定、手机实机。已知小瑕疵：贴海底时草叶会挡前景；雷暴时近处海水仍偏青绿。
