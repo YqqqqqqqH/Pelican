@@ -192,4 +192,4 @@ S06 里的场景参数 `T7`、`T7TEX`、`T7HUD`、`T7GLSL` 是车厢组共享的
   - 本轮 SwiftShader 检查了 S04b/c/e、S05a/b、S09 共 16 个采样，NaN=0、Inf=0。截图在 `out/T8/`、`out/T9/`；冷启动测试页 `out/T9/coldstart.html` 由临时脚本生成，未提交。
 - 2026-12-22 整理文件夹（Claude Code）。源码没有改动。
   - 两版成品移到 `C:/Users/Yqh/Desktop/Opus/成品/`，`AGENTS.md`、`TASKS.md` 和本文里的路径已同步。
-  - `dist/`、`out/` 中未被本文引用的旧实验页和截图，连同 `gltest.*`，移到 `out/_old/`，原位置见其中的 `清单.txt`。本文提到的截图和预览页留在原处。
+  - `dist/`、`out/` 中未被本文引用的旧实验页和截图，连同 `gltest.*`，共 503 个（442 MB），经用户同意移到了系统回收站。需要时还原回收站里的 `_old` 文件夹，原位置见其中的 `清单.txt`。本文提到的截图和预览页留在原处。
