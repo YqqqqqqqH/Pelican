@@ -5,7 +5,7 @@
 
 ## 1. 来历
 
-1. **第一版**（已交付，不再修改）：`legacy/pelican-v1.html`（原件在 `C:\Users\Yqh\Desktop\Opus\pelican.html`）。
+1. **第一版**（已交付，不再修改）：`legacy/pelican-v1.html`（原件在 `C:\Users\Yqh\Desktop\Opus\成品\pelican.html`）。
    - 用户需求：“制作一个动画，开头看起来就是传统的鹈鹕骑自行车测试，但后面要有多个让人惊艳赞叹的转折变化。所有功能都只用一个 HTML 文件实现。”
    - 实现：Canvas 2D，8 幕，约 63 秒。
 2. **第二版**（本项目，进行中）。用户原话：
@@ -72,7 +72,7 @@
 
 S06 里的场景参数 `T7`、`T7TEX`、`T7HUD`、`T7GLSL` 是车厢组共享的。运行 `node tools/build.js --only S06,S07,S09,S13 --out dist/dev-T3.html` 可预览四镜，共 33 秒。
 
-**T8、T9 已完成（2026-12-22，Claude Code）。** 成品是 `C:/Users/Yqh/Desktop/Opus/第七只鹈鹕.html`（与 `dist/index.html` 相同，约 567 KB）。全片 19 个程序在 Intel 核显 640×360、n=12 下编译 30–1708 ms，帧耗时 6–21 ms，全部在预算内。冷启动（新用户目录、无 Chrome 着色器缓存）三次测得 3.9–4.1 秒可开播，4.97–5.20 秒全部编译并预热。全片联系表见 `out/T9/full-A.png`、`full-B.png`，转场见 `out/T9/transitions.png`。唯一待办：请用户亲耳确认配乐响度。
+**T8、T9 已完成（2026-12-22，Claude Code）。** 成品是 `C:/Users/Yqh/Desktop/Opus/成品/第七只鹈鹕.html`（与 `dist/index.html` 相同，约 567 KB）。全片 19 个程序在 Intel 核显 640×360、n=12 下编译 30–1708 ms，帧耗时 6–21 ms，全部在预算内。冷启动（新用户目录、无 Chrome 着色器缓存）三次测得 3.9–4.1 秒可开播，4.97–5.20 秒全部编译并预热。全片联系表见 `out/T9/full-A.png`、`full-B.png`，转场见 `out/T9/transitions.png`。唯一待办：请用户亲耳确认配乐响度。
 
 ## 4. 测试镜头清理（T1 已完成）
 
@@ -190,3 +190,6 @@ S06 里的场景参数 `T7`、`T7TEX`、`T7HUD`、`T7GLSL` 是车厢组共享的
   - T9：`node tools/build.js` 打包 19 个程序通过。五个转场都已截图核对：S01→S02 雨滴擦除、S03→S04 光圈接九环、S09→S10 白闪显影、S10→S11 明暗反转、S12→S13 黑场。S12→S13 的声音 L-cut 未听。
   - 在 Claude 桌面应用内置浏览器中实际播放全片，用的是同一块 Intel 核显（ANGLE D3D11），画布 810×900，静音。实耗 113.0 秒，与片长相同。共 9426 帧，各镜头平均 42–163 fps，最慢的是 S04c；超过 50 ms 的帧共 33 个，最长 85 ms。自适应分辨率在 392–776 px 宽之间调整。空格、←/→、M、数字键均已验证。
   - 本轮 SwiftShader 检查了 S04b/c/e、S05a/b、S09 共 16 个采样，NaN=0、Inf=0。截图在 `out/T8/`、`out/T9/`；冷启动测试页 `out/T9/coldstart.html` 由临时脚本生成，未提交。
+- 2026-12-22 整理文件夹（Claude Code）。源码没有改动。
+  - 两版成品移到 `C:/Users/Yqh/Desktop/Opus/成品/`，`AGENTS.md`、`TASKS.md` 和本文里的路径已同步。
+  - `dist/`、`out/` 中未被本文引用的旧实验页和截图，连同 `gltest.*`，移到 `out/_old/`，原位置见其中的 `清单.txt`。本文提到的截图和预览页留在原处。

@@ -147,5 +147,5 @@
    - 启动编译要快，后台编译不能卡顿。
    - 全程帧率合理（自适应分辨率会自动降档）。
    - 配乐与画面同步，空格暂停、←/→ 跳转、M 静音都正常。
-5. 复制成品：`Copy-Item dist/index.html "C:/Users/Yqh/Desktop/Opus/第七只鹈鹕.html"`。
+5. 复制成品：`Copy-Item dist/index.html "C:/Users/Yqh/Desktop/Opus/成品/第七只鹈鹕.html"`。
 6. 请用户亲自观看。尤其要请用户确认配乐响度：之前没有真人耳听过。

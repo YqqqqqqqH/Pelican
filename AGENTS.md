@@ -67,7 +67,7 @@ node tools/snap.js dist/dev-S03.html "bench=S03,S04&n=6" out/S03/bench.png --w 6
 
 ```powershell
 node tools/build.js                     # 打包全部 13 个镜头 → dist/index.html
-Copy-Item dist/index.html "C:/Users/Yqh/Desktop/Opus/第七只鹈鹕.html"
+Copy-Item dist/index.html "C:/Users/Yqh/Desktop/Opus/成品/第七只鹈鹕.html"
 ```
 
 交付前按 `TASKS.md` 的 T9 做全片验收。
