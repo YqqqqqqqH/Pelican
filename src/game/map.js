@@ -126,9 +126,13 @@ export function createMap() {
   // 沿街停车
   for (const e of edges) if (e.kind === 'st' && e.len > 60) { const A = nodes[e.a]; for (let t = 20; t < e.len - 18; t += 7.5) if (R() < .20) { const s = R() < .5 ? -1 : 1, o = e.half - 1.1; parking.push({ x: A.x + e.dx * t - e.dz * s * o, z: A.z + e.dz * t + e.dx * s * o, y: BASE, rot: s > 0 ? e.yaw : e.yaw + Math.PI, curb: true }); } }
   // 小道具碰撞（可撞飞的 breakable 由玩法处理，树/灯杆挡车）
+  // 桥头的灯杆、树会落进相交道路的车道：剔除
+  { const inRoad = p => edges.some(e => { const A = nodes[e.a], X = p.x - A.x, Z = p.z - A.z, t = X * e.dx + Z * e.dz; return t > -2 && t < e.len + 2 && Math.abs(-X * e.dz + Z * e.dx) < e.half - .2; }), T = new Set(['palm', 'tree', 'lamp', 'bin', 'hydrant', 'bench', 'newsbox', 'mailbox', 'busstop']); for (let i = props.length - 1; i >= 0; i--) if (T.has(props[i].type) && inRoad(props[i])) props.splice(i, 1); }
   for (const p of props) { const r = { palm: .22, tree: .28, lamp: .13, signal: .15, statue: .9, busstop: 0 }[p.type]; if (r) p.col = addCol(p.x, p.z, r, r, 0, p.y - 1, p.y + ({ palm: 7, tree: 4, statue: 4 }[p.type] || 6), 'pole', props.indexOf(p)).id; }
   // 桥栏
-  for (const e of edges) if (e.kind === 'bridge') { const A = nodes[e.a], B = nodes[e.b]; for (const s of [-1, 1]) { const cx = (A.x + B.x) / 2 - e.dz * s * (e.half + .1), cz = (A.z + B.z) / 2 + e.dx * s * (e.half + .1); addCol(cx, cz, .12, Math.max(.1, e.len / 2 - (e.name === '星鱼岛桥' || A.x === 1150 || B.x === 1150 ? 8.2 : .05)), e.yaw, Math.min(e.y0, e.y1) - .4, Math.max(e.y0, e.y1) + .85, 'rail'); } }
+  for (const e of edges) if (e.kind === 'bridge') { const A = nodes[e.a], B = nodes[e.b]; for (const s of [-1, 1]) { // 护栏两端要让开相交的路，否则会横在大道中间
+      const cut = n => { let m = .05; for (const q of edges) if (q !== e && (q.a === n || q.b === n) && Math.abs(q.dx * e.dz - q.dz * e.dx) > .5) m = Math.max(m, q.half + .3); return m; }, ca = cut(e.a), cb = cut(e.b), mid = (e.len + ca - cb) / 2, hl = (e.len - ca - cb) / 2; if (hl < .3) continue;
+      const cx = A.x + e.dx * mid - e.dz * s * (e.half + .1), cz = A.z + e.dz * mid + e.dx * s * (e.half + .1); addCol(cx, cz, .12, hl, e.yaw, Math.min(e.y0, e.y1) - .4, Math.max(e.y0, e.y1) + .85, 'rail'); } }
 
   // ───────── 查询 ─────────
   function districtAt(x, z) { if (x < 330 && x > -330 && Math.abs(z) < 330) return 'island'; const d = landSD(x, z); if (d > 3) { if (x > 300 && x < 520 && Math.abs(z - 60) < 14) return 'bridge'; return x > 1080 && x < 1215 && Math.abs(z) < 460 ? 'bay' : 'sea'; } if (sdMansion(x, z) < 3) return 'mansion'; if (x > 1200) return 'beach'; if (x < 640 && z < -300) return z < -300 && x > 548 && z > -412 ? 'prison' : 'wetland'; return distOf(x, z); }
