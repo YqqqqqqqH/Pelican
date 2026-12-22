@@ -50,4 +50,4 @@
 - 重试任务前先下车再清场（missions.js start），否则偶发留下残骸。
 - 回归全过：regress a/b/c、mtest a/b/c（m3–m8 到结局）、三场比赛、perf 2（5.7–10 ms）、两个打包版。
 - 《喙湾》网页：https://claude.ai/artifact/WqehTTtKKLQLsnxU8ohMoB （slug f1a3f43a-d96b-4d3f-8f27-658166edb706，私有）。更新：`node dev/buildgame.mjs` → 用 publish_files 带 slug + base_version 发布 dist/game.html 为 index.html。
-- 未验证：真人听音效、真实手柄、claude.ai 沙盒内的鼠标锁定、手机实机。已知小瑕疵：贴海底时草叶会挡前景；雷暴时近处海水仍偏青绿。
+- 未验证：真人听音效、真实手柄、claude.ai 沙盒内的鼠标锁定与照片下载（只用模拟接口测过）、手机实机。网页声明了 downloads 能力。已知小瑕疵：贴海底时草叶会挡前景；雷暴时近处海水仍偏青绿。
