@@ -15,7 +15,30 @@ export const U = {
   uWind:      { value: new THREE.Vector2(2.2, 1.0) },       // 世界风速 xz, m/s
   uNight:     { value: 0 },                                 // 0 白天 → 1 夜晚
   uRiderPos:  { value: new THREE.Vector3() },               // 骑手世界坐标（草被压弯等）
+  // —— 城市（离地速度里保持默认值，不起作用）
+  uWet:       { value: 0 },                                 // 路面湿度 0..1
+  uRain:      { value: 0 },                                 // 雨强 0..1
+  uCityRect:  { value: new THREE.Vector4(480, -500, 1 / 1100, 1 / 1040) }, // tCity/tShade 覆盖范围 x0,z0,1/w,1/h
+  uCityOn:    { value: 0 },
+  tCity:      { value: null },                              // 俯视夜间照度（街灯+霓虹），RGB 线性
+  tShade:     { value: null },                              // 俯视楼影：R=此处低于该高度即在影中，G=遮挡距离
+  uDynN:      { value: 0 },                                 // 动态小灯（车灯、警灯），最多 6 盏
+  uDynP:      { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },        // xyz, 半径
+  uDynC:      { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },        // 颜色*强度
+  uDynD:      { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, -1)) }, // 方向, cos半角；w=-1 为点光
 };
+{ const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; U.tCity.value = t; U.tShade.value = t; }
+
+// 楼影 cityShade(p) 与夜间照度 cityLight(p, n)。自写 ShaderMaterial 也可直接拼接使用（需要 U 里的 uniform）
+export const GLSL_CITY = /* glsl */`
+uniform sampler2D tCity, tShade; uniform vec4 uCityRect; uniform float uCityOn; uniform int uDynN; uniform vec4 uDynP[6], uDynD[6]; uniform vec3 uDynC[6];
+float cityShade(vec3 p){ if (uCityOn < .5) return 1.; vec2 u = (p.xz + uSunDir.xz * 1.2 - uCityRect.xy) * uCityRect.zw; if (any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) return 1.;
+  vec2 e = uCityRect.zw * .6; float s = 0.; for (int i = 0; i < 4; i++) { vec2 h = textureLod(tShade, u + vec2(i < 2 ? -e.x : e.x, (i & 1) == 0 ? -e.y : e.y), 0.).rg; float w = .25 + h.g * .012; s += smoothstep(-w, w, p.y + uSunDir.y * 1.2 - h.r); } return s * .25; }
+vec3 cityLight(vec3 p, vec3 n){ if (uCityOn < .5) return vec3(0.); vec3 c = vec3(0.); vec2 u = (p.xz + n.xz * 1.5 - uCityRect.xy) * uCityRect.zw;
+  if (uNight > .01 && all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) c = textureLod(tCity, u, 0.).rgb * uNight * exp(-max(p.y - 4., 0.) / 7.) * (.62 + .38 * n.y);
+  for (int i = 0; i < uDynN; i++) { vec3 d = uDynP[i].xyz - p; float l2 = dot(d, d), r = uDynP[i].w; if (l2 > r * r) continue; float l = sqrt(l2); d /= max(l, .01); float a = 1. - l2 / (r * r); float k = a * a / (1. + l2 * .06) * max(dot(n, d) * .85 + .15, 0.);
+    if (uDynD[i].w > -.5) k *= smoothstep(uDynD[i].w, mix(uDynD[i].w, 1., .6), dot(-d, uDynD[i].xyz)); c += uDynC[i] * k; } return c; }`;
+const SHADE_LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= cityShade(vAtmosPos);');
 
 export const GLSL_ATMOS = /* glsl */`
 uniform vec3 uSunDir, uSkyHorizon, uSunGlow; uniform float uFogDensity, uFogHeight;
@@ -52,7 +75,9 @@ export function atmosphere(mat, hook, key = '') {
           #endif
           vAtmosPos = (modelMatrix * awp).xyz; }`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAtmosPos;\nuniform float uTime, uNight; uniform vec3 uSunColor, uSkyZenith;\n' + GLSL_NOISE + GLSL_ATMOS)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAtmosPos;\nuniform float uTime, uNight; uniform vec3 uSunColor, uSkyZenith;\n' + GLSL_NOISE + GLSL_ATMOS + GLSL_CITY)
+      .replace('#include <lights_fragment_begin>', SHADE_LIGHTS)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * cityLight(vAtmosPos, inverseTransformDirection(normal, viewMatrix));')
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vAtmosPos, cameraPosition);`);
     hook && hook(s);

@@ -217,7 +217,7 @@ void main(){
   gl_FragColor = vec4(col, al);
 }`;
 
-export function createOcean({ renderer, scene, track, terrain = null, quality = 2 }) {
+export function createOcean({ renderer, scene, track, terrain = null, quality = 2, world = null }) {
   const N = quality > 0 ? 256 : 128, LG = Math.log2(N), pass = new Pass(renderer), group = new THREE.Group(); group.name = 'ocean';
   // ---------- 谱：归一到开阔处有义波高 0.36m ----------
   const Hs = .36; let v = 0; for (let c = 0; c < 3; c++) v += buildSpectrum(N, c, 1, rng(5 + c)).v; const sc = (Hs / 4) ** 2 / v; const specs = L.map((_, c) => buildSpectrum(N, c, sc, rng(5 + c)));
@@ -259,7 +259,7 @@ export function createOcean({ renderer, scene, track, terrain = null, quality = 
     u.tRip.value = rip[ri].texture; u.uRip.value.set(rx, rz, 1 / RS); }
 
   // ---------- 地形深度图 ----------
-  const HM = 1024, HS = 1024, hx0 = -480, hz0 = -430; let hmData = null; const hmTex = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); hmTex.minFilter = hmTex.magFilter = THREE.LinearFilter;
+  const { n: HM = 1024, size: HS = 1024, x0: hx0 = -480, z0: hz0 = -430 } = world || {}; let hmData = null; const hmTex = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); hmTex.minFilter = hmTex.magFilter = THREE.LinearFilter;
   function setTerrain(t) {
     terrain = t; if (!t) { mat.uniforms.uHas.value = 0; hmData = null; return; }
     const n = HM, st = HS / n, H = new Float32Array(n * n), C = 4, m = n / C + 1, co = new Float32Array(m * m);
@@ -280,7 +280,7 @@ export function createOcean({ renderer, scene, track, terrain = null, quality = 
       const r = 5, i1 = Math.min(n - 1, i + r), i0 = Math.max(0, i - r), j1 = Math.min(n - 1, j + r), j0 = Math.max(0, j - r); const gr = D[o] < 24 ? Math.hypot(H[j * n + i1] - H[j * n + i0], H[j1 * n + i] - H[j0 * n + i]) / (2 * r) : 0;
       out[o * 4] = hf(clamp(H[o], -100, 200)); out[o * 4 + 1] = hf(Math.min(D[o] * st, 400)); out[o * 4 + 2] = hf(k); out[o * 4 + 3] = hf(smooth(.35, 1.3, gr)); }
     hmTex.dispose(); hmTex.image = { data: out, width: n, height: n }; hmTex.needsUpdate = true; mat.uniforms.uHas.value = 1; }
-  function maskAt(x, z) { if (!hmData) return 1; const u = x - hx0, w = z - hz0; if (u < 0 || w < 0 || u >= HM - 1 || w >= HM - 1) return 1; const i = u | 0, j = w | 0, fu = u - i, fw = w - j, o = j * HM + i; const e = smooth(.5, .46, Math.abs(u / HS - .5)) * smooth(.5, .46, Math.abs(w / HS - .5));
+  function maskAt(x, z) { if (!hmData) return 1; const u = (x - hx0) * HM / HS, w = (z - hz0) * HM / HS; if (u < 0 || w < 0 || u >= HM - 1 || w >= HM - 1) return 1; const i = u | 0, j = w | 0, fu = u - i, fw = w - j, o = j * HM + i; const e = smooth(.5, .46, Math.abs(u / HM - .5)) * smooth(.5, .46, Math.abs(w / HM - .5));
     const k = (hmData[o] * (1 - fu) + hmData[o + 1] * fu) * (1 - fw) + (hmData[o + HM] * (1 - fu) + hmData[o + HM + 1] * fu) * fw; return 1 + (k - 1) * e; }
 
   // ---------- 网格 ----------

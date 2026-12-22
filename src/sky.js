@@ -332,7 +332,7 @@ export function createSky({ renderer, scene, quality = 2 }) {
 
   // ---------- 主光 ----------
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true;
-  const SM = [1024, 2048, 4096][quality] || 4096, EXT = 16; sun.shadow.mapSize.set(SM, SM);
+  const SM = [1024, 2048, 4096][quality] || 4096, EXT0 = 16; let EXT = EXT0; sun.shadow.mapSize.set(SM, SM);
   Object.assign(sun.shadow.camera, { left: -EXT, right: EXT, top: EXT, bottom: -EXT, near: 1, far: 220 }); sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -.00012; sun.shadow.normalBias = .014; sun.shadow.radius = quality > 1 ? 2.2 : 1.4;
   group.add(sun, sun.target); scene.add(group);
@@ -409,7 +409,7 @@ export function createSky({ renderer, scene, quality = 2 }) {
     }
     return false;
   }
-  const texel = 2 * EXT / SM, lx = new THREE.Vector3(), ly = new THREE.Vector3(), lz = new THREE.Vector3(), fp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), sz = new THREE.Vector2();
+  let texel = 2 * EXT / SM; const lx = new THREE.Vector3(), ly = new THREE.Vector3(), lz = new THREE.Vector3(), fp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), sz = new THREE.Vector2();
   function refreshEnv() { pass.run(envMat, rtEnv); envRT = pmrem.fromEquirectangular(rtEnv.texture, envRT); scene.environment = envRT.texture; envEl = sunEl; envAge = 0; envWant = false; api.envDirty = false; }
 
   function update(dt, camera, focus) {
@@ -436,7 +436,8 @@ export function createSky({ renderer, scene, quality = 2 }) {
     if (stars.visible) { const rt = renderer.getRenderTarget(); renderer.getDrawingBufferSize(sz); stars.material.uniforms.uPx.value = (rt ? rt.height : sz.y) / 1080; }
   }
   
-  const api = { group, sun, setTime, get time() { return time; }, get sunElevation() { return sunEl; }, update, envDirty: true, uniforms: su, debug: { table, look, uE } };
+  const setExtent = e => { if (e === EXT) return; EXT = e; texel = 2 * EXT / SM; Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e }); sun.shadow.camera.updateProjectionMatrix(); const k = e / EXT0; sun.shadow.bias = -.00012 * Math.sqrt(k); sun.shadow.normalBias = .014 * k; sun.shadow.radius = (quality > 1 ? 2.2 : 1.4) / Math.sqrt(k); };
+  const api = { group, sun, setExtent, setTime, get time() { return time; }, get sunElevation() { return sunEl; }, update, envDirty: true, uniforms: su, debug: { table, look, uE } };
   setTime(16.8);
   return api;
 }

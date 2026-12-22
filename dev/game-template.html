@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>stage</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+import * as THREE from 'three'; import { createStage } from './stage.js'; import { atmosphere } from '../src/common.js';
+const S = window.S = await createStage({ ocean: new URLSearchParams(location.search).has('sea') });
+const m = atmosphere(new THREE.MeshStandardMaterial({ color: 0x9a9a95, roughness: .8 }), null, 'tpl'), bx = new THREE.BoxGeometry(1, 1, 1);
+const im = new THREE.InstancedMesh(bx, m, S.map.buildings.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); S.map.buildings.forEach((b, i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(b.x, b.y + b.h / 2, b.z), q.setFromAxisAngle(up, b.rot), new THREE.Vector3(b.w, b.h, b.d)))); S.scene.add(im);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), m); g.position.set(960, 2.2, 0); g.receiveShadow = true; S.scene.add(g);
+S.city.setLights(S.map.props.filter(p => p.type === 'lamp').map(p => ({ x: p.x, y: 8, z: p.z, r: 9, g: 6, b: 3.2, radius: 16 })));
+S.look(900, 60, 260, 900, 20, 0); window.__ready = true;
+</script></body></html>
