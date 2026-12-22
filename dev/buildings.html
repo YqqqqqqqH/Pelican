@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>buildings</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+import * as THREE from 'three'; import { createStage } from './stage.js'; import { atmosphere } from '../src/common.js'; import { createBuildings } from '../src/game/buildings.js';
+const S = window.S = await createStage({ ocean: new URLSearchParams(location.search).has('sea') });
+const t0 = performance.now(), B = window.B = createBuildings({ map: S.map, renderer: S.renderer, quality: S.quality }); window.buildMs = performance.now() - t0; S.scene.add(B.group); S.onFrame = (dt, c) => B.update(dt, c);
+const T0 = S.time; S.time = h => { T0(h); B.setHour(h); }; B.setHour(16.8);
+// 简易地面：沥青路 + 人行道
+const gm = atmosphere(new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: .8 }), null, 'tpl'), g = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), gm); g.position.set(960, 2.2, 0); g.receiveShadow = true; S.scene.add(g);
+const wm = atmosphere(new THREE.MeshStandardMaterial({ color: 0xa8a398, roughness: .9 }), null, 'tpl'), bx = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(bx, wm, S.map.blocks.length), M = new THREE.Matrix4(); S.map.blocks.forEach((b, i) => im.setMatrixAt(i, M.makeScale(b.x1 - b.x0, .3, b.z1 - b.z0).setPosition((b.x0 + b.x1) / 2, 2.2, (b.z0 + b.z1) / 2))); im.receiveShadow = true; S.scene.add(im);
+S.city.setLights([...S.map.props.filter(p => p.type === 'lamp').map(p => ({ x: p.x, y: 8, z: p.z, r: 5, g: 3.3, b: 1.8, radius: 15 })), ...B.neon]);
+S.stat = () => { S.frame(); const a = { ...S.renderer.info.render }; B.group.visible = false; S.renderer.info.reset(); S.frame(); const b = { ...S.renderer.info.render }; B.group.visible = true; S.frame(); return { ms: buildMs | 0, calls: a.calls - b.calls, tris: a.triangles - b.triangles, tot: a.calls }; };
+S.at = (id, dist = 14, y = 4, side = 0, f = 60, ty = null) => { const b = S.map.buildings[id], s = Math.sin(b.rot), c = Math.cos(b.rot), D = b.d / 2 + dist; S.look(b.x + s * D + c * side, b.y + y, b.z + c * D - s * side, b.x, b.y + (ty ?? Math.min(b.h * .5, y + 2)), b.z, f); };
+S.look(900, 60, 260, 900, 20, 0); window.__ready = true;
+</script></body></html>

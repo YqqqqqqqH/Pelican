@@ -1,0 +1,25 @@
+// 喙湾的全部建筑。createBuildings({map, renderer, quality}) → { group, update(dt, camera), neon, colliders, setHour(h) }
+// 每个约 190 m 的区块 4 个网格：外墙（立面 shader）、大构件、小构件（170 m 外淡出）、招牌。
+import * as THREE from 'three'; import { U, rng, clamp, smooth } from '../common.js'; import { DBuf, WBuf, SBuf, Pen } from './buildings_geo.js'; import { REC, BU, facadeMaterial, detailMaterial, signMaterial, record } from './buildings_mat.js'; import { createAtlas, SHOPS, HOTELS, FIRMS, BIG, VERT } from './buildings_atlas.js'; import * as STY from './buildings_styles.js';
+export function createBuildings({ map, renderer, quality = 2 }) {
+  const group = new THREE.Group(); group.name = 'buildings'; const atlas = createAtlas(renderer, quality), { rects } = atlas, neon = [], colliders = [], recs = [], R0 = rng(9127);
+  const deck = src => { let a = []; return () => { if (!a.length) { a = src.slice(); for (let i = a.length - 1; i > 0; i--) { const j = R0() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } } return a.pop(); }; }; const RES = new Set(['湿脚鱼铺', '老柴修车铺', '换羽时装', '贝利的家']);
+  const G = { rects, big: Object.fromEntries(BIG.map(n => [n, 1])), shop: deck(SHOPS.filter(s => !RES.has(s))), hotel: deck(HOTELS), vert: deck(VERT.slice(16, 29)), seed: 0, railKind: 6,
+    rec(o) { recs.push(...record({ seed: G.seed, ...o })); return recs.length / 4 / REC - 1; },
+    neon(p, x, y, z, c, k, radius) { const [X, Z] = p.world(x, z); neon.push({ x: X, y: p.b.y + y, z: Z, r: c[0] * k + .04 * k, g: c[1] * k + .04 * k, b: c[2] * k + .04 * k, radius }); },
+    edge(p, u0, L, f, y, c, k) { const n = Math.max(1, Math.round(L / 7)); for (let i = 0; i < n; i++) { const [x, z] = p.fp(f, u0 + (i + .5) * L / n, 1.8); G.neon(p, x, y, z, c, k, 10); } },
+    solid(p, cx, cz, hx, hz, y0, y1) { const [x, z] = p.world(cx, cz); colliders.push({ x, z, hx, hz, rot: p.b.rot, y0: p.b.y + y0, y1: p.b.y + y1 }); } };
+  // 指定店名落到离地点最近的铺面；市中心最高的几栋挂企业名
+  const B = map.buildings, near = (s, st) => { let m = null, q = 1e9; for (const b of B) if (b.style === st) { const d = Math.hypot(b.x - s.x, b.z - s.z); if (d < q) { q = d; m = b; } } return m; };
+  for (const [id, n] of [['safehouse', '贝利的家'], ['garage', '老柴修车铺']]) { const s = map.sites[id], b = near(s, 'rowhouse'); if (b) { const c = Math.cos(b.rot), q = Math.sin(b.rot), lx = (s.x - b.x) * c - (s.z - b.z) * q; b.shopName = n; b.shopAt = clamp(lx / b.w + .5, 0, .99); } }
+  B.filter(b => 'glass tower office'.includes(b.style)).sort((a, b) => b.h - a.h).forEach((b, i) => { b.sign = [...FIRMS, '白羽资本', '鱼币证券', '鸬鹚石油', '孵化科技', '蛋壳传媒', '鹬蚌律所', '远洋鱼业', '鸥航大厦', '长脚地产'][i]; if (b.style === 'tower') b.tv = i % 3; }); B.filter(b => b.style === 'loft').forEach((b, i) => b.muralFront = i % 3 === 1);
+  const chunks = new Map(), pen = new Pen(); for (const b of B) { const i = b.x > 1200 ? 5 : Math.floor((b.x - 500) / 190), j = b.x > 1200 ? Math.floor((b.z + 450) / 150) : Math.floor((b.z + 460) / 190), k = i * 16 + j; let c = chunks.get(k); if (!c) chunks.set(k, c = { x: b.x, z: b.z, W: new WBuf(), B: new DBuf(), M: new DBuf(), S: new SBuf() }); G.seed = (b.seed % 9973) / 9973; pen.at(b, c); (STY[b.style] || STY.office)(pen, b, rng(b.seed), G); }
+  const n = recs.length / 4 / REC, tex = new THREE.DataTexture(new Float32Array(recs), REC, n, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true; BU.tRec.value = tex; const far = [110, 140, 180][quality]; BU.uFade.value = far;
+  const mW = facadeMaterial(), mB = detailMaterial(false), mM = detailMaterial(true), mS = signMaterial(atlas.tex), list = [];
+  for (const c of chunks.values()) { const add = (buf, mat, cast) => { const n = buf.i.n ?? buf.i.length; if (!n) return null; const m = new THREE.Mesh(buf.geometry(), mat); m.position.set(c.x, 0, c.z); m.matrixAutoUpdate = false; m.updateMatrix(); m.castShadow = cast; m.receiveShadow = true; group.add(m); return m; }; add(c.W, mW, true); add(c.B, mB, true); const s = add(c.M, mM, quality > 0); add(c.S, mS, false); if (s) { s.geometry.computeBoundingSphere; list.push(s); } }
+  // 作息：各类窗的亮灯率随钟点变
+  let hour = 20.5; const lut = (h, a) => { for (let i = 0; i < a.length - 1; i++) if (h <= a[i + 1][0]) { const t = (h - a[i][0]) / (a[i + 1][0] - a[i][0]); return a[i][1] + (a[i + 1][1] - a[i][1]) * t; } return a[a.length - 1][1]; };
+  function setHour(h) { hour = ((h % 24) + 24) % 24; BU.uLit.value.set(lut(hour, [[0, .2], [5, .12], [8, .7], [17, .85], [19, .72], [22, .4], [24, .2]]), lut(hour, [[0, .3], [2, .13], [5, .10], [6.5, .4], [8, .25], [16, .25], [19, .72], [22, .66], [24, .3]]), lut(hour, [[0, .42], [3, .22], [6, .3], [9, .25], [17, .35], [20, .62], [23, .6], [24, .42]]), lut(hour, [[0, .5], [2, .3], [6, .35], [8, .85], [22, .92], [24, .5]])); } setHour(hour);
+  const v = new THREE.Vector3(); function update(dt, camera) { for (const m of list) { const s = m.geometry.boundingSphere; m.visible = v.copy(s.center).add(m.position).distanceTo(camera.position) < s.radius + far; } }
+  return { group, update, neon, colliders, setHour, atlas: rects, materials: { mW, mB, mM, mS } };
+}
