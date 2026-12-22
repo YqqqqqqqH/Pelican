@@ -4,7 +4,7 @@ import { clamp, lerp, smooth, damp, U } from '../common.js';
 const G = 9.81;
 export function createVehPhys(g) { // g：游戏上下文，需要 world、emit、list（载具数组）
   const W = g.world, tmp = { x: 0, y: 0, z: 0 }, hs = [0, 0, 0, 0];
-  function init(v, x, y, z, yaw) { Object.assign(v, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, w: 0, pitch: 0, roll: 0, steer: 0, spin: 0, thr: 0, brk: 0, hand: 0, inSteer: 0, up: 0, air: false, airT: 0, hp: v.hp ?? 100, slip: 0, ax: 0, sunk: 0, susp: [0, 0, 0, 0], sp: 0, load: 0, hitT: 0, rotor: 0, boost: 0 }); return v; }
+  function init(v, x, y, z, yaw) { Object.assign(v, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, w: 0, pitch: 0, roll: 0, steer: 0, spin: 0, thr: 0, brk: 0, hand: 0, inSteer: 0, up: 0, air: false, airT: 0, hp: v.hp ?? 100, slip: 0, ax: 0, sunk: 0, susp: [0, 0, 0, 0], sp: 0, load: 0, hitT: 0, rotor: 0, boost: 0, speed: 0, vf: 0, thrA: 0 }); return v; }
   function step(v, dt) { const c = v.spec.class; (c === 'boat' ? boat : c === 'heli' ? heli : car)(v, dt); if (v.hitT > 0) v.hitT -= dt; }
   function car(v, dt) { const S = v.spec, wet = U.uWet.value, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), lx = fz, lz = -fx, two = S.class === 'bike' || S.class === 'bicycle'; const dead = v.hp <= 0; const thr = dead ? 0 : v.thr, wb = S.wheelbase, tk = Math.max(S.track, .3), top = S.topSpeed * (v.boost > 0 ? 1.35 : 1) * (v.tune || 1);
     let vf = v.vx * fx + v.vz * fz, vl = v.vx * lx + v.vz * lz; const sp = Math.abs(vf), wr = 1 - .28 * wet;
@@ -22,7 +22,7 @@ export function createVehPhys(g) { // g：游戏上下文，需要 world、emit�
       // 转向与侧滑
       let wt = vf * Math.tan(v.steer * maxS) / wb; const lim = grip * (v.hand ? 1.5 : 1.0) / Math.max(Math.abs(vf), 3); wt = clamp(wt, -lim, lim); if (v.hand && sp > 5) wt *= 1.55; v.w = damp(v.w, wt, v.hand ? 3.2 : lerp(10, 5, smooth(10, 35, sp)), dt); const gl = grip * (v.hand ? .34 : thr > .9 && sp > 7 && Math.abs(vl) > 2 ? .85 : 1.35) * dt; const dl = clamp(-vl, -gl, gl); vl += dl; v.slip = Math.abs(vl); vf -= Math.sign(vf) * Math.abs(dl) * .10; }
     else { v.pitch += .10 * dt * (two ? .2 : 1); v.w = damp(v.w, v.inSteer * .5, 1, dt); v.slip = 0; if (two) v.pitch = damp(v.pitch, clamp(-Math.atan2(v.vy, Math.max(sp, 4)) * .6, -.5, .5), 3, dt); }
-    v.yaw += v.w * dt; const f2x = Math.sin(v.yaw), f2z = Math.cos(v.yaw); v.vx = f2x * vf + f2z * vl; v.vz = f2z * vf - f2x * vl; v.spin += vf / S.wheelR * dt; v.vf = vf; v.speed = Math.hypot(v.vx, v.vz); if (v.boost > 0) v.boost -= dt;
+    v.vx = fx * vf + lx * vl; v.vz = fz * vf + lz * vl; v.yaw += v.w * dt; /* 速度留在世界系，车头转了才有侧滑 */ v.spin += vf / S.wheelR * dt; v.vf = vf; v.speed = Math.hypot(v.vx, v.vz); if (v.boost > 0) v.boost -= dt;
     // 前方陡坎当墙
     if (v.speed > .3) { const px = v.x + v.vx / v.speed * (S.size[2] / 2 + .2), pz = v.z + v.vz / v.speed * (S.size[2] / 2 + .2), hh = W.ground(px, v.y + .1, pz, 30).y; const gd = W.base(px, pz); if (gd - v.y > (two ? .7 : .9) && hh >= gd) { const k = -.25; bump(v, -v.vx / v.speed, -v.vz / v.speed, v.speed); v.vx *= k; v.vz *= k; } }
     v.x += v.vx * dt; v.z += v.vz * dt; if (!v.air && v.vy < 0 && W.ground(v.x, v.y + .1, v.z, .75).y < v.y - .5) { v.air = true; v.vy = Math.max(v.vy, 0) + vf * Math.sin(-v.pitch) * .8; }
