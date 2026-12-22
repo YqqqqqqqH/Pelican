@@ -1,7 +1,7 @@
 # ui 模块笔记（全部接口完成，已打磨 5 轮）
 视觉：搪瓷路牌（地名/时间/速度）、鱼市黄价签（钱/提示条/价格）、薄荷绿复写纸船票（目标/菜单页/选择）、霓虹（电台）、箭头路牌＝选中项。地图图标是单个汉字的方牌（家/修/衣/主/支…）。
 ## 文件
-ui.js HUD+弹层栈+公共接口｜ui_css.js 样式（1280×720 设计稿，#u 用 zoom=ui.k 缩放；坐标要除以 ui.k）｜ui_draw.js 鹅掌/物件/喉囊/主角头像｜ui_map.js 海图底图(1.5 px/m 预烘)+小地图+大地图+路线+图标表 SITE/MARK｜ui_menu.js 标题/暂停/设置/大地图/选择/商店/拍照｜ui_phone.js｜ui_feed.js 16 个网友、约 190 条帖子 + 60 条评论、粉丝规则｜ui_names.js｜ui_touch.js
+ui.js HUD+弹层栈+公共接口｜ui_css.js 样式（1280×720 设计稿，#u 用 zoom=ui.k 缩放；坐标要除以 ui.k）｜ui_draw.js 鹅掌/物件/喉囊/主角头像｜ui_map.js 海图底图(1.5 px/m 预烘)+小地图+大地图+路线+图标表 SITE/MARK｜ui_menu.js 标题/暂停/设置/大地图/选择/商店/拍照｜ui_phone.js｜ui_feed.js 16 个网友、243 条帖子 + 49 条评论、粉丝规则｜ui_names.js｜ui_touch.js
 ## 接口（docs/G.md 全部实现）及补充
 - say(name,text,dur,{species,seed,color,queue,force})→Promise，后来的直接顶掉前一句；text=null 清空；species 可用 'bailey'/'lulu'。每两字调一次 sound.voice(species,…)
 - banner 会排队，{now:true} 立即；ask(t,d,yes,no)→bool；sheet(title,fill)；hint('按 [use] 上车') 会换成当前设备的键帽；quiet() 清掉横幅/字幕；after(秒,f)
