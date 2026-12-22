@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>pelbody</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+import * as THREE from 'three'; import { createStage } from './stage.js'; import { atmosphere } from '../src/common.js'; import { createPelBody } from '../src/game/pelbody.js';
+const S = window.S = await createStage(); S.sky.setExtent(5); const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), atmosphere(new THREE.MeshStandardMaterial({ color: 0x8a8780, roughness: .9 }), null, 'g')); g.position.set(1420, 2.2, 300); g.receiveShadow = true; S.scene.add(g);
+const P = [null, 'brown'].map((palette, i) => { const b = createPelBody({ quality: 2, palette }); b.group.position.set(1420 + (i ? -1.5 : 0), 2.2, 300); S.scene.add(b.group); return b; });
+window.go = (a, sec = 1.2, dy = 0) => { for (const b of P) { b.group.position.y = 2.2 + dy; b.group.updateMatrixWorld(true); let fp = 0; for (let t = 0; t < sec; t += 1 / 60) { fp += (a.flapRate || 0) / 60; b.update({ ...a, flapPhase: (a.flapPhase || 0) + fp }, 1 / 60); } } };
+window.cam = (x, y, z, f = 35) => S.look(1419.2 + x, 2.2 + y, 300 + z, 1419.2, 2.2 + (window.ty ?? .55), 300, f); go({ mode: 'foot', speed: 0 }); window.__ready = true;
+</script></body></html>

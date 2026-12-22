@@ -68,7 +68,12 @@ function translucent(s, wrap, trans, spec = '.55') {
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(${spec}));`);
 }
 
-export function createPelican({ quality = 2 } = {}) {
+// palette 'brown'：褐鹈鹕（露露）。只在烘焙时改颜色，不改形体
+const BROWN = { plume(f, x, y, z, c) { if (f >= 63 && f < 64) { const cr = smooth(.0, .03, y); return [lerp(1.0, 1.02, cr), lerp(.98, .90, cr), lerp(.92, .52, cr)]; }
+    if (f >= 23.2 && f < 63) { const u = (f - 23.2) / 39, back = smooth(-.012, .012, y), hi = smooth(.80, .97, u); const a = [lerp(.94, .30, back), lerp(.93, .125, back), lerp(.90, .075, back)], b = [1.0, .93, .66]; return a.map((v, i) => lerp(lerp([.40, .35, .31][i], v, smooth(.02, .16, u)), b[i], hi)); }
+    const v = f < 24 ? (y > 0 ? 1.12 : .74) : 1; const st = .82 + .36 * ((Math.sin(x * 310 + z * 90) * .5 + .5)); return [.235 * v * st, .195 * v * st, .165 * v * st]; },
+  wing: t => t[0] > .5 ? [t[0] * .27, t[1] * .225, t[2] * .19] : [t[0] * .75, t[1] * .68, t[2] * .6] };
+export function createPelican({ quality = 2, palette = null } = {}) {
   const R = rng(20261), rr = (a, b) => a + (b - a) * R();
   const group = new THREE.Group(); group.name = 'pelican';
   const dens = quality >= 2 ? 1 : quality === 1 ? .72 : .5;
@@ -163,6 +168,7 @@ export function createPelican({ quality = 2 } = {}) {
   for (let k = 0; k < 2; k++) ARM.forEach(([L, r0, r1], j) => { const n = Math.round([620, 760, 420][j] * dens); for (let i = 0; i < n; i++) { // 翼臂：细密小覆羽裹住前缘
     const u = lerp(j ? -.10 : 0, 1.015, (i + R()) / n), a = i * 2.39996, r = u < 0 ? r0 * Math.sqrt(Math.max(.1, 1 - (u / .105) ** 2)) : lerp(r0, r1, u); P0.set(r * Math.cos(a), r * .9 * Math.sin(a), u * L); N0.set(Math.cos(a), Math.sin(a), 0);
     const ln = lerp(.040, .024, (j + u) / 3) * rr(.85, 1.2), v = rr(.93, 1.03); plume(F_ARM + k * 3 + j, P0, N0, V(.9, rr(-.12, .12), .42).normalize(), ln, ln * .62, rr(.10, .22), .4, [.86 * v, .845 * v, .815 * v], 2, .5); } });
+  const PAL = palette === 'brown' ? BROWN : null; if (PAL) for (let i = 0; i < pl.f.length; i++) { const c = PAL.plume(pl.f[i], pl.p[i * 3], pl.p[i * 3 + 1], pl.p[i * 3 + 2]); for (let k = 0; k < 3; k++) pl.c[i * 3 + k] *= c[k]; }
   const plGeo = new THREE.BufferGeometry();
   plGeo.setAttribute('position', new THREE.Float32BufferAttribute(pl.p, 3)); plGeo.setAttribute('normal', new THREE.Float32BufferAttribute(pl.n, 3)); plGeo.setAttribute('fuv', new THREE.Float32BufferAttribute(pl.uv, 2));
   plGeo.setAttribute('aFrame', new THREE.Float32BufferAttribute(pl.f, 1)); plGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(pl.d, 2)); plGeo.setAttribute('color', new THREE.Float32BufferAttribute(pl.c, 3)); plGeo.setIndex(pl.i);
@@ -213,6 +219,7 @@ export function createPelican({ quality = 2 } = {}) {
   const nTail = 22; for (let i = 0; i < nTail; i++) { const v = rr(.95, 1.02); add({ tail: (i / (nTail - 1)) * 2 - 1, kind: 1, len: lerp(.215, .165, Math.abs((i / (nTail - 1)) * 2 - 1)), wid: .046, tint: [.84 * v, .825 * v, .79 * v], bend: .012, side: i < nTail / 2 ? 1 : -1 }); }
   const wg = new THREE.BufferGeometry(); { const p = [], n = [], uv = [], ix = [], sx = 4, sz = 9; for (let k = 0; k <= sz; k++) for (let j = 0; j <= sx; j++) { const x = j / sx * 2 - 1, z = k / sz; p.push(x * .5, 0, z); n.push(0, 1, 0); uv.push(x, z); if (k && j) { const q = k * (sx + 1) + j; ix.push(q - sx - 2, q - 1, q - sx - 1, q - sx - 1, q - 1, q); } }
     wg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); wg.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); wg.setAttribute('fuv', new THREE.Float32BufferAttribute(uv, 2)); wg.setIndex(ix); }
+  if (PAL) for (const w of WING) w.tint = PAL.wing(w.tint);
   const NW = WING.length, aA = new Float32Array(NW * 4), aT = new Float32Array(NW * 3), aB = new THREE.InstancedBufferAttribute(new Float32Array(NW), 1);
   WING.forEach((w, i) => { w.i = i; aA.set([R(), w.kind, w.side, w.pri !== undefined ? 1 : w.sec ? .6 : .25], i * 4); aT.set(w.tint, i * 3); aB.array[i] = w.bend; });
   wg.setAttribute('aInfo', new THREE.InstancedBufferAttribute(aA, 4)); wg.setAttribute('aTint', new THREE.InstancedBufferAttribute(aT, 3)); wg.setAttribute('aBend', aB); aB.setUsage(THREE.DynamicDrawUsage);
@@ -284,7 +291,7 @@ export function createPelican({ quality = 2 } = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62,.12,.05), vein * .38);
         vTransCol *= mix(1. - .45 * smoothstep(.45, 1., c0), mix(.30, 1., smoothstep(.05, .62, c0)) * (1. - .55 * smoothstep(.72, 1., c0)), uFillV); vTransCol.gb *= mix(vec2(1.), mix(vec2(.62, .4), vec2(1.), smoothstep(.0, .6, c0)), uFillV);`)
       .replace('#include <normal_fragment_maps>', `float wr = vnoise(vec2(vPv.x * 16., c0 * 60.)) - .5; normal = normalize(normal + vec3(wr, -wr, 0.) * .16 * (1. - .7 * uFillV));`); }, 'pouch');
-  UP.uFillV = { value: 0 };
+  UP.uFillV = { value: 0 }; if (PAL) { pouchMat.color.setRGB(.34, .15, .07); skinMat.color.setRGB(.50, .44, .40); }
   const pouch = new THREE.Mesh(pouchG, pouchMat); pouch.frustumCulled = false; pouch.castShadow = true; head.add(pouch);
   const RU = 40, RV = 8, ramG = new THREE.BufferGeometry(), rp = new Float32Array(2 * (RU + 1) * (RV + 1) * 3), rc = new Float32Array(rp.length), ruv = new Float32Array(2 * (RU + 1) * (RV + 1) * 2);
   { const ix = []; for (let s = 0; s < 2; s++) for (let i = 0; i <= RU; i++) for (let j = 0; j <= RV; j++) { const k = s * (RU + 1) * (RV + 1) + i * (RV + 1) + j, u = i / RU; const c = mix3(mix3([.80, .40, .22], [.50, .36, .33], smooth(.05, .4, u)), [.76, .40, .28], smooth(.6, 1, u)); rc.set(c, k * 3); ruv.set([u, j / RV], k * 2); if (i && j) { const m = k - RV - 1; s ? ix.push(m - 1, k - 1, m, m, k - 1, k) : ix.push(m - 1, m, k - 1, m, k, k - 1); } } ramG.setIndex(ix); }
@@ -298,14 +305,14 @@ export function createPelican({ quality = 2 } = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;\nfloat scales(vec3 p){ vec2 q = vec2(atan(p.x, p.z + 1e-5) * 2.2, p.y * 210.); q = p.y * 210. == 0. ? p.xz * 260. : q; q.x += mod(floor(q.y), 2.) * .5; vec2 f = fract(q) - .5; return smoothstep(.5, .33, max(abs(f.x), abs(f.y))); }')
       .replace('#include <color_fragment>', '#include <color_fragment>\n float sc = scales(vL); float scf = clamp(1.4 - fwidth(vL.y) * 260., 0., 1.); diffuseColor.rgb *= mix(1., .84 + .18 * sc, scf);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + vec3(dFdx(sc), dFdy(sc), 0.) * -.18 * scf);'); }, 'leg');
-  const LC = [.84, .235, .03];
+  const LC = PAL ? [.085, .075, .07] : [.84, .235, .03];
   const lathe = (pts, seg = 14, c = LC) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const shank = [], tarsus = [], feet = [];
   function footGeo(side) { // 全蹼足：四趾由蹼相连。+Z 向前，原点在踩踏中心
     const toes = [[-.56, .086], [-.12, .108], [.32, .100], [1.42, .052]].map(([a, l]) => [a * side * -1, l]); const heel = [0, .010, -.034];
     const NA = 48, NRr = 14, p = [], c = [], ix = [], a0 = toes[0][0], a1 = toes[3][0]; const lay = (sg) => { const base = p.length / 3; for (let i = 0; i <= NA; i++) { const f = i / NA, a = lerp(a0, a1, f); let k = 0; while (k < 2 && (a - toes[k + 1][0]) * Math.sign(a1 - a0) > 0) k++; const u = clamp((a - toes[k][0]) / (toes[k + 1][0] - toes[k][0]), 0, 1), len = lerp(toes[k][1], toes[k + 1][1], u) * (1 - .17 * Math.sin(Math.PI * u) - (k === 2 ? .2 : 0) * Math.sin(Math.PI * u)); const bone = Math.exp(-Math.pow(Math.min(u, 1 - u) * (toes[k + 1][0] - toes[k][0]) / .075, 2));
         for (let j = 0; j <= NRr; j++) { const r = j / NRr, th = bone * lerp(.0135, .0056, Math.sqrt(r)) * (r > .93 ? .75 : 1) + .0009, kn = 1 + .16 * bone * Math.max(0, Math.sin(r * 15)); const y = sg > 0 ? th * kn + .0015 + (1 - r) ** 3 * .008 : 0; p.push(Math.sin(a) * len * r + heel[0], y, Math.cos(a) * len * r + heel[2]);
-          const web = 1 - bone; const claw = bone > .75 && r > .92 ? 1 : 0; let q = mix3(LC, [.88, .32, .06], web * .7); q = mix3(q, [.10, .08, .07], claw); c.push(...q); if (i && j) { const m = base + i * (NRr + 1) + j, n = m - NRr - 1; (sg * side < 0) ? ix.push(n - 1, m - 1, n, n, m - 1, m) : ix.push(n - 1, n, m - 1, n, m, m - 1); } } } }; lay(1); lay(-1);
+          const web = 1 - bone; const claw = bone > .75 && r > .92 ? 1 : 0; let q = mix3(LC, PAL ? [.13, .115, .105] : [.88, .32, .06], web * .7); q = mix3(q, [.10, .08, .07], claw); c.push(...q); if (i && j) { const m = base + i * (NRr + 1) + j, n = m - NRr - 1; (sg * side < 0) ? ix.push(n - 1, m - 1, n, n, m - 1, m) : ix.push(n - 1, n, m - 1, n, m, m - 1); } } } }; lay(1); lay(-1);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
   for (const side of [1, -1]) {
     const a = new THREE.Mesh(lathe([[.0115, 0], [.0105, .04], [.0098, .08], [.0125, .105], [.0155, .118], [.0135, .130], [0, .136]].map(([r, y]) => [r * 1.28, y - .118])), legMat);
@@ -315,7 +322,9 @@ export function createPelican({ quality = 2 } = {}) {
 
   // ───────────── 求解 ─────────────
   const st = { crankAngle: 0, steer: 0, speed: 0, spread: 0, flapPhase: 0, flapAmp: 0, crouch: 0, flight: 0, scoop: 0, headYaw: 0, headPitch: 0, headRoll: 0, jaw: 0, fill: 0, fishKick: 0, lift: 0, sway: 0, bodyRoll: 0, stand: 0, load: 0, wet: 0, tailFan: 0, side: 1,
-    upLocal: V(0, 1, 0), accel: V(), hangDir: null, headTarget: null };
+    upLocal: V(0, 1, 0), accel: V(), hangDir: null, headTarget: null,
+    // 以下是离开单车后的姿态（默认值 = 原来的骑行姿态）
+    foot: 0, footPos: [V(), V()], footRot: [0, 0], fold: 0, bodyPitch: 0, headOff: V(), gripOff: V(), bodyYaw: 0, droop: 0 };
   const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
   const bodyPts = BODY_REST.map(p => p.clone()), bodyCurve = new THREE.CatmullRomCurve3(bodyPts, false, 'centripetal');
   const S = [V(), V()], E = [V(), V()], W = [V(), V()], H = [V(), V()], hd = V(), hp = V(), hx = V(1), hy = V(0, 1), hz = V(0, 0, 1), sm = { neckX: 0, headP: V(0, 1.49, .53), init: false, pitch: 0, blinkT: 2, blink: 0, time: 0, head: V() };
@@ -345,10 +354,12 @@ export function createPelican({ quality = 2 } = {}) {
     mkd(dg[0], a0, -.26 - sweep); mkd(dg[1], a1, .26 + sweep * .5); mkd(dg[2], a2, -.10 - sweep);
     // 握把：由 IK 求
     const g = tmpG.set(side * BIKE.gripX, BIKE.grip[1] + .022, BIKE.grip[2] - .012).sub(steerO).applyAxisAngle(steerAxis, st.steer).add(steerO);
-    ik(S[k], g, HUM, FORE, tmpE.set(side * .82, .30, -.52), E[k]); df[0].subVectors(E[k], S[k]).normalize(); df[1].subVectors(g, E[k]).normalize(); df[2].set(side * .40, -.14, -.90).normalize();
+    g.x += side * st.gripOff.x; g.y += st.gripOff.y; g.z += st.gripOff.z; ik(S[k], g, HUM, FORE, tmpE.set(side * .82, .30, -.52), E[k]); df[0].subVectors(E[k], S[k]).normalize(); df[1].subVectors(g, E[k]).normalize(); df[2].set(side * .40, -.14, -.90).normalize();
+    if (st.fold > 0) { const F = st.fold, dr = st.droop; // 收翅贴身：肱骨向后，前臂折回向前，手再向后
+      dirOf(14, side * (.22 + dr * .25), -.40 - dr * .5, -.88, tmpE).normalize(); slerpDir(df[0], tmpE, F, df[0]); dirOf(14, -side * (.02 - dr * .2), .30 - dr * .5, .94, tmpE).normalize(); slerpDir(df[1], tmpE, F, df[1]); dirOf(10, -side * .03, -.10 - dr * .4, -.99, tmpE).normalize(); slerpDir(df[2], tmpE, F, df[2]); }
     for (let j = 0; j < 3; j++) slerpDir(df[j], dg[j], s, ds3[j]);
     E[k].copy(S[k]).addScaledVector(ds3[0], HUM); W[k].copy(E[k]).addScaledVector(ds3[1], FORE); H[k].copy(W[k]).addScaledVector(ds3[2], HAND * lerp(.62, 1, s));
-    if (s < .001) W[k].copy(g);
+    if (s < .001 && st.fold < .001) W[k].copy(g);
     return [a0, a1, a2, flexUp];
   }
   const nA = V(), D = V(), N = V(), Xx = V(), Bp = V(), LE = V(), outD = V();
@@ -366,7 +377,9 @@ export function createPelican({ quality = 2 } = {}) {
       const ca = Math.cos(an), sa = Math.sin(an); outD.set(side * ca, sa, 0); const inc = .10 * (1 - pri);
       ng.set(-side * sa, ca, 0); tmpC.set(0, -inc, -1).normalize(); dg0.copy(tmpC).multiplyScalar(Math.cos(alpha)).addScaledVector(outD, Math.sin(alpha)).normalize();
       // 收拢时：袖子般的层叠
-      if (segA === 0) df0.set(side * .16, lerp(-.22, -.34, ln), -.93); else if (segA === 1) df0.set(side * lerp(.18, .12, ln), lerp(-.62, -.34, ln), lerp(-.78, -.93, ln)); else df0.set(side * lerp(.18, .30, ln), lerp(-.34, -.14, ln), -.93); df0.normalize();
+      if (segA === 0) df0.set(side * .16, lerp(-.22, -.34, ln), -.93); else if (segA === 1) df0.set(side * lerp(.18, .12, ln), lerp(-.62, -.34, ln), lerp(-.78, -.93, ln)); else df0.set(side * lerp(.18, .30, ln), lerp(-.34, -.14, ln), -.93);
+      if (st.fold > 0) { const dr = st.droop; if (segA === 0) dirOf(8, side * .10, -.16 - dr * .3, -.98, fdv); else if (segA === 1) dirOf(8, side * lerp(.05, .09, ln), lerp(-.10, -.36, ln) - dr * .4, -.95, fdv); else dirOf(6, side * lerp(.03, -.05, ln), lerp(-.20, .02, ln) - dr * .3, -1, fdv); df0.lerp(fdv.normalize(), st.fold); }
+      df0.normalize();
       nf.set(side * lerp(.70, .92, segA === 0 ? ln : 1), segA === 0 ? lerp(.70, .42, ln) : .40, segA === 1 ? .16 : .02).normalize();
       slerpDir(df0, dg0, s, D); if (w.c === 1 && w.kind) armD[k][segA].copy(D); nA.copy(nf).lerp(ng, smooth(.05, .95, s)).normalize(); N.copy(nA).addScaledVector(D, -nA.dot(D)).normalize();
       // 前缘：翼膜从肩拉到腕
@@ -382,7 +395,7 @@ export function createPelican({ quality = 2 } = {}) {
   // 覆羽跟着它所贴的那根飞羽一起弯，否则扇翅时黑飞羽会顶穿白覆羽
   function remexBend(w) { const p = clamp((w.t - tW) / (1 - tW), 0, 1), isP = w.t > tW, L = w.t < tE ? .20 : isP ? lerp(.33, .54, Math.min(1, p * 1.3)) : .28, b0 = w.t < tE ? .02 : isP ? .075 : .035;
     return (b0 * (st.load * 1.5 * st.spread + .15) - (isP ? .10 : .03) * st.flapAmp * Math.cos(st.flapPhase) * st.spread * L * 2.2) * (w.len / L) ** 2; }
-  const armD = [[V(), V(), V()], [V(), V(), V()]], dg0 = V(), df0 = V(), ds3w = [V(), V()];
+  const armD = [[V(), V(), V()], [V(), V(), V()]], dg0 = V(), df0 = V(), fdv = V(), ds3w = [V(), V()];
   const im = wings.instanceMatrix.array;
   function setInst(w, bend) { const o = w.i * 16, a = w.wid, l = w.len; im[o] = Xx.x * a; im[o + 1] = Xx.y * a; im[o + 2] = Xx.z * a; im[o + 3] = 0; im[o + 4] = N.x; im[o + 5] = N.y; im[o + 6] = N.z; im[o + 7] = 0; im[o + 8] = D.x * l; im[o + 9] = D.y * l; im[o + 10] = D.z * l; im[o + 11] = 0; im[o + 12] = Bp.x; im[o + 13] = Bp.y; im[o + 14] = Bp.z; im[o + 15] = 1; aB.array[w.i] = w.under ? -bend : bend; }
 
@@ -391,8 +404,8 @@ export function createPelican({ quality = 2 } = {}) {
     Object.assign(st, state); dt = Math.min(dt, .05); sm.time += dt;
     UP.uAir.value = damp(UP.uAir.value, clamp(st.speed / 17, 0, 1), 4, dt); UP.uPhase.value += dt * (4 + st.speed * 1.9); UP.uWet.value = st.wet; UP.uFillV.value = st.fill;
     // 躯干：随踏频轻微起伏，冲刺时下伏
-    const ped = st.crankAngle, breath = Math.sin(sm.time * 2.1) * .0022, pitchF = -.16 * st.flight + .20 * st.crouch - .10 * st.stand;
-    eul.set(pitchF, st.sway * .10 * Math.sin(ped), st.bodyRoll + Math.sin(ped) * .028 * st.sway); bodyRot.setFromEuler(eul);
+    const ped = st.crankAngle, breath = Math.sin(sm.time * 2.1) * .0022, pitchF = -.16 * st.flight + .20 * st.crouch - .10 * st.stand + st.bodyPitch;
+    eul.set(pitchF, st.bodyYaw + st.sway * .10 * Math.sin(ped), st.bodyRoll + Math.sin(ped) * .028 * st.sway); bodyRot.setFromEuler(eul);
     const lift = st.lift + .0035 * st.sway * Math.sin(ped * 2 + .6);
     for (let i = 0; i < 5; i++) { bodyPts[i].copy(BODY_REST[i]).sub(PELVIS).applyQuaternion(bodyRot).add(PELVIS); bodyPts[i].y += lift + (i > 1 ? breath : 0); bodyPts[i].z += st.crouch * .012; }
     const sw = clamp(-st.headPitch / .85, 0, 1); bodyPts[4].y += .050 * sw; bodyPts[4].z -= .035 * sw; bodyPts[3].y += .012 * sw; // 仰头时胸颈一起抬
@@ -405,7 +418,7 @@ export function createPelican({ quality = 2 } = {}) {
     if (sc > 0) headL.lerp(tmpA.set(st.side * .33, -.50, .40), sc);
     headL.y += .02 * sw; headL.z += .19 * sw; // 仰头吞咽：脖子向前上方伸直
     headL.x += st.headYaw * .05 * (1 - sc); tmpA.copy(st.upLocal); headL.x += tmpA.x * .34 * (1 - sc); // 朝世界竖直方向补偿
-    tmpB.copy(B).add(headL); const len = tmpA.copy(headL).length(); const nl = NECK_LEN * (1 + .16 * sc); if (len > nl * .96) tmpB.copy(B).addScaledVector(headL, nl * .96 / len);
+    headL.add(st.headOff); tmpB.copy(B).add(headL); const len = tmpA.copy(headL).length(); const nl = NECK_LEN * (1 + .16 * sc); if (len > nl * .96) tmpB.copy(B).addScaledVector(headL, nl * .96 / len);
     if (!sm.init) { sm.headP.copy(tmpB); sm.init = true; } const rate = 16; sm.headP.x = damp(sm.headP.x, tmpB.x, rate, dt); sm.headP.y = damp(sm.headP.y, tmpB.y, rate, dt); sm.headP.z = damp(sm.headP.z, tmpB.z, rate, dt);
     const hPitch = st.headPitch + lerp(.17, .10, cr) + fl * .05 + sc * .46, hYaw = st.headYaw - st.steer * .5 * (1 - fl);
     hy.copy(st.upLocal).lerp(Y, .15).normalize(); if (st.headRoll) hy.applyAxisAngle(Z, st.headRoll);
@@ -424,6 +437,7 @@ export function createPelican({ quality = 2 } = {}) {
     for (let k = 0; k < 2; k++) { const side = k ? -1 : 1, a = ped + (k ? Math.PI : 0); const tilt = .16 * Math.sin(a) + .10 * (1 - st.flight);
       const foot = tmpG.set(side * BIKE.pedalX, BIKE.bb[1] - Math.sin(a) * BIKE.crank + PED_Y, BIKE.bb[2] + Math.cos(a) * BIKE.crank); st['tilt' + (k ? 'R' : 'L')] = tilt;
       feet[k].position.copy(foot); feet[k].rotation.set(tilt, side * .10, 0);
+      if (st.foot > 0) { foot.lerp(st.footPos[k], st.foot); feet[k].position.copy(foot); feet[k].rotation.set(lerp(tilt, st.footRot[k], st.foot), side * lerp(.10, .16, st.foot), 0); }
       const F = Bp.set(0, .012, -.032).applyEuler(feet[k].rotation).add(foot); // 趾跖关节
       const K = tmpF.set(side * .080, .002, .196).applyQuaternion(bodyRot).add(PELVIS); K.y += lift; K.y -= .015;
       const A = ik(K, F, TIB, TAR, tmpE.set(side * .12, .10, -1), D); 
