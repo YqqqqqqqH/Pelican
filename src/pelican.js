@@ -356,7 +356,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     const g = tmpG.set(side * BIKE.gripX, BIKE.grip[1] + .022, BIKE.grip[2] - .012).sub(steerO).applyAxisAngle(steerAxis, st.steer).add(steerO);
     g.x += side * st.gripOff.x; g.y += st.gripOff.y; g.z += st.gripOff.z; ik(S[k], g, HUM, FORE, tmpE.set(side * .82, .30, -.52), E[k]); df[0].subVectors(E[k], S[k]).normalize(); df[1].subVectors(g, E[k]).normalize(); df[2].set(side * .40, -.14, -.90).normalize();
     if (st.fold > 0) { const F = st.fold, dr = st.droop; // 收翅贴身：肱骨向后，前臂折回向前，手再向后
-      dirOf(14, side * (.22 + dr * .25), -.40 - dr * .5, -.88, tmpE).normalize(); slerpDir(df[0], tmpE, F, df[0]); dirOf(14, -side * (.02 - dr * .2), .30 - dr * .5, .94, tmpE).normalize(); slerpDir(df[1], tmpE, F, df[1]); dirOf(10, -side * .03, -.10 - dr * .4, -.99, tmpE).normalize(); slerpDir(df[2], tmpE, F, df[2]); }
+      dirOf(14, side * (.20 + dr * .25), -.16 - dr * .5, -.95, tmpE).normalize(); slerpDir(df[0], tmpE, F, df[0]); dirOf(14, -side * (.02 - dr * .2), .08 - dr * .5, .99, tmpE).normalize(); slerpDir(df[1], tmpE, F, df[1]); dirOf(10, -side * .05, -.03 - dr * .4, -.99, tmpE).normalize(); slerpDir(df[2], tmpE, F, df[2]); }
     for (let j = 0; j < 3; j++) slerpDir(df[j], dg[j], s, ds3[j]);
     E[k].copy(S[k]).addScaledVector(ds3[0], HUM); W[k].copy(E[k]).addScaledVector(ds3[1], FORE); H[k].copy(W[k]).addScaledVector(ds3[2], HAND * lerp(.62, 1, s));
     if (s < .001 && st.fold < .001) W[k].copy(g);
@@ -378,7 +378,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
       ng.set(-side * sa, ca, 0); tmpC.set(0, -inc, -1).normalize(); dg0.copy(tmpC).multiplyScalar(Math.cos(alpha)).addScaledVector(outD, Math.sin(alpha)).normalize();
       // 收拢时：袖子般的层叠
       if (segA === 0) df0.set(side * .16, lerp(-.22, -.34, ln), -.93); else if (segA === 1) df0.set(side * lerp(.18, .12, ln), lerp(-.62, -.34, ln), lerp(-.78, -.93, ln)); else df0.set(side * lerp(.18, .30, ln), lerp(-.34, -.14, ln), -.93);
-      if (st.fold > 0) { const dr = st.droop; if (segA === 0) dirOf(8, side * .10, -.16 - dr * .3, -.98, fdv); else if (segA === 1) dirOf(8, side * lerp(.05, .09, ln), lerp(-.10, -.36, ln) - dr * .4, -.95, fdv); else dirOf(6, side * lerp(.03, -.05, ln), lerp(-.20, .02, ln) - dr * .3, -1, fdv); df0.lerp(fdv.normalize(), st.fold); }
+      if (st.fold > 0) { const dr = st.droop; if (segA === 0) dirOf(8, side * .04, -.05 - dr * .3, -.98, fdv); else if (segA === 1) dirOf(8, side * lerp(.0, .04, ln), lerp(-.04, -.20, ln) - dr * .4, -.97, fdv); else dirOf(6, side * lerp(.0, -.10, ln), lerp(-.13, .03, ln) - dr * .3, -1, fdv); df0.lerp(fdv.normalize(), st.fold); }
       df0.normalize();
       nf.set(side * lerp(.70, .92, segA === 0 ? ln : 1), segA === 0 ? lerp(.70, .42, ln) : .40, segA === 1 ? .16 : .02).normalize();
       slerpDir(df0, dg0, s, D); if (w.c === 1 && w.kind) armD[k][segA].copy(D); nA.copy(nf).lerp(ng, smooth(.05, .95, s)).normalize(); N.copy(nA).addScaledVector(D, -nA.dot(D)).normalize();

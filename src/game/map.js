@@ -17,7 +17,9 @@ export function createMap() {
   const sdBeach = (x, z) => sdBox(x, z, 1318, -10, 114, 456, 70);
   const sdMansion = (x, z) => Math.hypot((x - 1150) / 1.0, (z - 20) / 1.55) - 34;
   const landSD = (x, z) => Math.min(sdMain(x, z), sdBeach(x, z), sdMansion(x, z));
-  function heightAt(x, z) { // 只含自然地面/填海平台，不含桥、路缘、屋顶
+  const plat = (x, z) => { const o = (a, b) => Math.hypot(Math.max(a - x, 0), Math.max(b - z, 0)); return 1 - smooth(.5, 9, Math.min(o(534, -307), o(543, -417), Math.max(-292 - z, 0), Math.max(648 - x, 0))); };
+  function heightAt(x, z) { const y = height0(x, z); if (x > 668 || z > -262 || y >= BASE - .001) return y; const k = plat(x, z); return k > 0 ? lerp(y, BASE, k) : y; } // 湿地混合会压塌监狱一带的平台，这里托回来
+  function height0(x, z) { // 只含自然地面/填海平台，不含桥、路缘、屋顶
     if (x < 470 || x > 1700 || z < -720 || z > 740) return SEA_FLOOR;
     const dB = sdBeach(x, z);
     if (x > 1384 && dB < 90) { // 沙滩：缓坡入海
@@ -112,7 +114,7 @@ export function createMap() {
   site('dock', '五号码头', 760, 468, 0); site('marina', '湾滨游艇码头', 1090, 70, Math.PI / 2); site('heliport', '金喙塔停机坪', 1010, -119, 0, {});
   for (let i = 0; i < 6; i++) { moorings.push({ x: 1104, z: 22 + i * 16, rot: Math.PI / 2 }); } moorings.push({ x: 760, z: 492, rot: Math.PI / 2 }, { x: 1470, z: 24, rot: 0 }, { x: 488, z: -100, rot: 0 });
   // 甲板类：水平平台（栈桥、码头、游艇泊位）
-  const decks = [ { x: 1452, z: 0, hx: 58, hz: 5, y: 3.2, kind: 'wood', name: 'pier' }, { x: 1522, z: 0, hx: 18, hz: 20, y: 3.2, kind: 'wood', name: 'pierhead' }, { x: 1096, z: 62, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' }, { x: 1096, z: 94, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' }, { x: 1096, z: 30, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' } ];
+  const decks = [ { x: 1452, z: 0, hx: 58, hz: 5, y: 3.2, kind: 'wood', name: 'pier' }, { x: 1393.4, z: 0, hx: .6, hz: 5, y: 2.85, kind: 'step', name: 'step' }, { x: 1522, z: 0, hx: 18, hz: 20, y: 3.2, kind: 'wood', name: 'pierhead' }, { x: 1096, z: 62, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' }, { x: 1096, z: 94, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' }, { x: 1096, z: 30, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' } ];
   prop('wheel', 1526, 0, 0, 1, { y: 3.2 }); addCol(1526, 0, 2.2, 5, 0, 0, 12, 'prop'); for (let i = 0; i < 5; i++) { prop('stall', 1420 + i * 18, 3.4, Math.PI, 1, { y: 3.2, v: i + 5 }); }
   // 街灯、行道树、红绿灯、街道家具
   for (const e of edges) { const A = nodes[e.a], B = nodes[e.b], rx = -e.dz, rz = e.dx, br = e.kind === 'bridge'; const m = br ? 3 : 14, step = br ? 24 : e.half > 6 ? 26 : 30; if (e.name === '跨海大桥' && B.x < 300) continue;
