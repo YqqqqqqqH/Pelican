@@ -1,0 +1,5 @@
+// 分段实时跑，检查镜头：node dev/lap.mjs 前缀 s0 秒 间隔
+import { chromium } from 'playwright-core'; const [, , pre, s0, sec, iv] = process.argv;
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--force_high_performance_gpu'] }); const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => console.log('ERR', e.message));
+await p.goto('http://127.0.0.1:5178/index.html'); await p.waitForFunction('window.__ready===true', null, { timeout: 60000 }); await p.evaluate(s => { __sim.rider.warp(s, 7); __sim.dir.st.shot = null; __sim.dir.st.cut = true; }, +s0);
+const t0 = Date.now(); let i = 0; while (Date.now() - t0 < sec * 1000) { const t = t0 + (i + .5) * iv - Date.now(); if (t > 0) await p.waitForTimeout(t); const q = await p.evaluate(() => [__sim.track.wrap(__sim.r.s) | 0, __sim.dir.st.shot, (__sim.r.v * 3.6) | 0]); await p.screenshot({ path: `shots/${pre}-${String(i).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 85 }); console.log(i, q.join(' ')); i++; } await b.close();

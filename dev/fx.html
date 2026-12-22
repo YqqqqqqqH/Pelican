@@ -1,0 +1,90 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>fx / audio 测试</title><style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block}#t{position:fixed;left:10px;top:8px;color:#fff;font:12px monospace;text-shadow:0 1px 2px #000;white-space:pre}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><div id="t">点击页面 = 开声；按 1-8 切视角</div><script type="module">
+import * as THREE from 'three'; import { U, GLSL_ATMOS, GLSL_NOISE, atmosphere } from '../src/common.js'; import { createTrack } from '../src/track.js'; import { createFX } from '../src/fx.js'; import { createAudio } from '../src/audio.js';
+U.uSkyHorizon.value.setRGB(.44, .56, .70); U.uSkyZenith.value.setRGB(.11, .25, .58);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; document.body.prepend(r.domElement); r.info.autoReset = false;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .01, 4000);
+const az = 1.05, el = 22 * Math.PI / 180; U.uSunDir.value.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U }, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .99999; }',
+  fragmentShader: GLSL_NOISE + `varying vec3 d; uniform vec3 uSunDir,uSunColor,uSkyZenith,uSkyHorizon,uSunGlow; void main(){ vec3 v = normalize(d); float mu = max(dot(v,uSunDir),0.); vec3 c = mix(uSkyHorizon,uSkyZenith,pow(clamp(v.y,0.,1.),.5)); float cl = smoothstep(.5,.75,fbm(v.xz/(v.y+.15)*1.6)); c = mix(c, vec3(1.0,.95,.9), cl*.25*smoothstep(0.,.2,v.y)); c += uSunGlow*(pow(mu,10.)*.4) + uSunColor*pow(mu,3000.)*30.; if (v.y<0.) c = mix(uSkyHorizon*.6, vec3(.03,.09,.13), smoothstep(0.,.3,-v.y)); gl_FragColor = vec4(c,1.); 
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }` });
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), skyM); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+{ const s2 = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), skyM.clone()); m.material.uniforms = skyM.uniforms; m.material.vertexShader = 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }'; s2.add(m); scene.environment = new THREE.PMREMGenerator(r).fromScene(s2).texture; }
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.color.copy(U.uSunColor.value); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 90 }); sun.shadow.normalBias = .01; scene.add(sun, sun.target);
+// 假海面 / 假陆地
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+  fragmentShader: GLSL_NOISE + GLSL_ATMOS + `varying vec3 w; uniform float uTime; uniform vec3 uSunColor,uSkyZenith; void main(){ vec2 p=w.xz; float e=.02; float D=length(w-cameraPosition); float am=1./(1.+D*.02); 
+  #define H(q) (fbm((q)*.6+uTime*.3)*.5+vnoise((q)*4.-uTime)*.05)
+  float h=H(p); vec3 n=normalize(vec3(-(H(p+vec2(e,0.))-h)/e*.35*am,1.,-(H(p+vec2(0.,e))-h)/e*.35*am)); vec3 v=normalize(w-cameraPosition),R=reflect(v,n); R.y=abs(R.y); float F=.02+.98*pow(1.-max(dot(-v,n),0.),5.);
+  vec3 c=mix(vec3(.012,.055,.085),mix(uSkyHorizon,uSkyZenith,sqrt(R.y)),F)+uSunColor*pow(max(dot(R,uSunDir),0.),220.)*6.; gl_FragColor=vec4(applyAtmos(c,w,cameraPosition),1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }` })); scene.add(sea);
+const land = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), atmosphere(new THREE.MeshStandardMaterial({ color: 0x8a7a5e, roughness: .95 }), null, 'land')); land.receiveShadow = true; land.visible = false; scene.add(land);
+const track = createTrack(); let disturbs = 0; const ocean = { heightAt: (x, z) => 0, normalAt: (x, z, o) => o.set(0, 1, 0), disturb: () => { disturbs++; } };
+const terrain = { heightAt: (x, z) => land.visible && Math.abs(x - land.position.x) < 30 && Math.abs(z - land.position.z) < 30 ? land.position.y : (track.nearest(x, z, 24)?.dist < 8 ? track.nearest(x, z, 24).y : -20) };
+const Q = +(new URLSearchParams(location.search).get('q') || 1), fx = createFX({ scene, track, ocean, terrain, quality: Q });
+// 测试管线用渲染器内置色调映射：给自写 ShaderMaterial 补上输出段（正式管线不需要）
+fx.group.traverse(o => { if (o.isMesh && o.material.isShaderMaterial) { o.material.fragmentShader = o.material.fragmentShader.replace(/\}\s*$/, '\n if (gl_FragColor.a > 0.) { float A = gl_FragColor.a; gl_FragColor.rgb /= A;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb *= A; } }'); } });
+const rider = { pos: V(0, 1, 200), vel: V(17, 0, 0), airborne: true, s: 60 }; let tick = null, camF = null;
+function step(dt) { U.uTime.value += dt; tick && tick(dt); fx.update(dt, cam, rider); camF && camF(); cam.updateMatrixWorld(); }
+function render() { sun.position.copy(sun.target.position).addScaledVector(U.uSunDir.value, 45); r.info.reset(); r.render(scene, cam); }
+const look = (p, t, fov = 40) => { cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(p); cam.lookAt(t); };
+const info = () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, drops: fx._dbg.drops.n, puffs: fx._dbg.puffs.n, disturbs });
+function sim(t, d = 1 / 60) { for (let i = 0; i < Math.round(t / d); i++) step(d); render(); return info(); }
+const S = U.uSunDir.value, bill = V(0, 0, 200);
+const views = {
+  // 逆光水花：喙沿 +x 划水。cam: back 逆光侧、side、front、close
+  spray(where = 'side', t = 1.2, sp = 15, sheet = 1) { land.visible = false; bill.set(-10, 0, 200); rider.airborne = true; rider.vel.set(sp, 0, 0); let acc = 0;
+    tick = dt => { bill.x += sp * dt; rider.pos.set(bill.x - 1, 1, 200); if (sheet) fx.spray(bill, rider.vel, 12, { sheet }); else fx.spray(bill, rider.vel, 6); };
+    camF = () => { sun.target.position.copy(bill); const b = bill; if (where === 'side') look(V(b.x - 1.6, .75, b.z - 5.2), V(b.x - 1.4, .35, b.z), 32); if (where === 'back') look(V(b.x - 6.5, .8, b.z - 4.0), V(b.x - .8, .3, b.z), 28); if (where === 'front') look(V(b.x + 4, .7, b.z - 2.5), V(b.x - 1, .3, b.z), 36); if (where === 'close') look(V(b.x - 2.6, .42, b.z - 2.1), V(b.x - 1.5, .32, b.z), 34); if (where === 'sunny') look(V(b.x - 2.5, .9, b.z + 5), V(b.x - 1.6, .3, b.z), 32); if (where === 'top') look(V(b.x - 3, 3.8, b.z - 4), V(b.x - 2, 0, b.z), 40); }; return sim(t); },
+  splash(k = 1, t = .25) { land.visible = false; tick = null; camF = () => look(V(-2.2, .7, 198.0), V(0, .3, 200), 34); sim(.1); fx.splash(V(0, 0, 200), k); return sim(t); },
+  fish(n = 'side', flop = 0, t = .4) { tick = null; const o = fx.fish.object; o.visible = true; o.position.set(0, 1.5, 200); o.rotation.set(0, 0, 0); fx.fish.setFlop(flop); sun.target.position.copy(o.position);
+    camF = () => { const p = { side: [V(-.33, .05, .02), V(0, 0, 0), 30], other: [V(.33, .05, .02), V(0, 0, 0), 30], head: [V(-.105, .022, .105), V(0, 0, .072), 34], front: [V(-.10, .05, .27), V(0, 0, .03), 32], tail: [V(-.16, .03, -.12), V(0, 0, -.06), 38], top: [V(-.05, .33, .02), V(0, 0, 0), 32], scale: [V(-.09, .012, .02), V(0, 0, .015), 30] }[n]; look(p[0].add(o.position), p[1].add(o.position), p[2]); }; return sim(t); },
+  gull(i = 0, dist = 1.6, ang = 0, h = .3, t = 3, fov = 30) { land.visible = false; fx.fish.object.visible = false; rider.airborne = true; rider.vel.set(15, 0, 0); if (!views.g) { views.g = 1; rider.pos.set(-60, 9, 200); } tick = dt => rider.pos.x += rider.vel.x * dt; const g = fx.gulls.list[i];
+    camF = () => { const f = Math.atan2(g.v.x, g.v.z) + ang; look(V(g.p.x + Math.sin(f) * dist, g.p.y + h * dist, g.p.z + Math.cos(f) * dist), g.p, fov); sun.target.position.copy(g.p); }; return sim(t); },
+  flock(t = 14) { rider.airborne = true; rider.vel.set(15, 0, 0); rider.pos.set(-200, 9, 200); tick = dt => rider.pos.x += rider.vel.x * dt; camF = () => look(V(rider.pos.x - 9, rider.pos.y + 2.2, rider.pos.z - 7), V(rider.pos.x + 3, rider.pos.y + .8, rider.pos.z + 3), 48); return sim(t); },
+  feather(a = 0, d = .3, h = .18) { tick = null; fx._dbg.feathers.length = 0; const f = fx.feather(V(0, 2, 200), V(0, 0, 0)); camF = () => look(V(f.p.x + Math.sin(a) * d, f.p.y + h, f.p.z + Math.cos(a) * d), f.p, 32); return sim(1.3); },
+  dust(t = .9) { land.visible = true; land.position.set(0, 3, 200); rider.airborne = false; bill.set(-6, 3, 200); tick = dt => { bill.x += 9 * dt; fx.dust(bill, V(9, 0, 0), 3); }; camF = () => { look(V(bill.x - 1.2, 3.55, bill.z - 3.2), V(bill.x - 1, 3.2, bill.z), 34); }; return sim(t); },
+  boat(i = 0, d = 26, a = .8) { tick = null; const b = fx.boats[i], m = new THREE.Matrix4(), p = V(); sim(.1); camF = () => { fx._dbg.bMesh.getMatrixAt(i, m); p.setFromMatrixPosition(m); const f = Math.atan2(m.elements[8], m.elements[10]) + a; look(V(p.x + Math.sin(f) * d, 3.2, p.z + Math.cos(f) * d), V(p.x, 5.4, p.z), 36); }; return sim(.3); },
+  butterfly(i = 0, d = .28) { land.visible = false; rider.airborne = false; rider.s = 300; const s = track.sample(300); rider.pos.copy(s.pos); rider.vel.copy(s.tan).multiplyScalar(5); tick = null; camF = null; sim(.4); const f = fx._dbg.fly[i]; camF = () => { sun.target.position.copy(f.p); look(V(f.p.x + d * .6, f.p.y + d * .7, f.p.z + d * .5), f.p, 26); }; return sim(.5); },
+  pelicans(d = 0, t = .5) { tick = null; const m = new THREE.Matrix4(), p = V(); camF = () => { fx._dbg.pMesh.getMatrixAt(2, m); p.setFromMatrixPosition(m); d ? look(V(p.x - d * .5, p.y - d * .15, p.z - d * .8), p, 34) : look(V(80, 9, 200), p, 20); }; return sim(t); },
+  jump(t = .5) { land.visible = false; rider.airborne = true; rider.vel.set(0, 0, 0); rider.pos.set(0, 5, 200); tick = null; camF = null; let n = 0; const J = fx._dbg.jumpers; while (!J.length && n++ < 900) { fx._dbg.jump(); sim(.02); } const j = J[0], p = j.p.clone(); camF = () => look(V(p.x - 3.4, .9, p.z - 3.4), V(p.x, .55, p.z), 34); return sim(t - Math.min(j.t, 0)); },
+};
+Object.assign(window, { views, sim, fx, U, THREE, cam, rider, track, info, render, r, scene, V });
+window.bench = (n = 400) => { const t = performance.now(); for (let i = 0; i < n; i++) step(1 / 60); return +((performance.now() - t) / n).toFixed(3) + ' ms/frame CPU'; };
+
+// ── 音频离线自检 ──
+const base = { speed: 0, cadence: 0, pedalling: 0, airborne: 0, wing: 0, flap: 0, altitude: 14, seaDist: 60, brake: 0, lean: 0, night: 0, liftRatio: 0 };
+const scenes = {
+  idle: { d: 6, s: t => ({ speed: 0 }) }, cruise: { d: 14, s: t => ({ speed: 8, cadence: 1.3, pedalling: 1, liftRatio: .1 }) }, coast: { d: 6, s: t => ({ speed: 9, pedalling: 0, liftRatio: .15 }) },
+  sprint: { d: 12, s: t => ({ speed: 10 + t * .8, cadence: 1.8, pedalling: 1, wing: t / 12, liftRatio: t / 12, flap: Math.max(0, Math.sin(t * 7)) * .8 }) },
+  flight: { d: 20, s: t => t < 5 ? { speed: 17, cadence: 1.8, pedalling: 1, wing: .8, liftRatio: .8 } : t < 14 ? { speed: 17, airborne: 1, wing: 1, liftRatio: 1, altitude: Math.max(.6, 12 - Math.sin((t - 5) / 9 * 3.14) * 11), seaDist: 0, flap: Math.max(0, Math.sin(t * 5)) } : { speed: 13, cadence: 1, pedalling: 1, wing: .3, liftRatio: .35, altitude: 3 },
+    e: [[3, 'surface', { type: 'wood' }], [5, 'takeoff'], [8.6, 'scoop'], [9.4, 'splash', { strength: .6 }], [10.4, 'gulp'], [14, 'land', { strength: .8 }], [14.02, 'surface', { type: 'asphalt' }]] },
+  night: { d: 8, s: t => ({ speed: 4, cadence: .8, pedalling: 1, night: 1 }) },
+  events: { d: 16, s: t => ({ speed: .1 }), e: [[1, 'bell'], [3.5, 'splash', { strength: 1 }], [5.5, 'scoop'], [7.5, 'land', { strength: 1 }], [9.5, 'gulp'], [11, 'squawk'], [13, 'hop'], [14.5, 'bell']] },
+  storm: { d: 5, s: t => ({ speed: 25, cadence: 3, pedalling: 1, wing: 1, flap: 1, brake: 1, liftRatio: 1.4, altitude: 0, seaDist: 0, night: 1, lean: 1 }), e: [[1, 'land', { strength: 1 }], [1, 'splash', { strength: 1 }], [1, 'bell'], [1, 'squawk'], [1.1, 'hop'], [2, 'scoop']] },
+};
+async function renderAudio(name, opt = {}) { const sc = scenes[name], sr = 44100, ctx = new OfflineAudioContext(2, sc.d * sr, sr), au = createAudio({ ctx, ...opt }); au.update(base, .016); au.event('bell'); au.start(); const ev = (sc.e || []).slice(), F = 1 / 30;
+  for (let t = 0; t < sc.d - .02; t += F) ctx.suspend(t).then(() => { while (ev.length && ev[0][0] <= t + 1e-6) { const e = ev.shift(); au.event(e[1], e[2]); } au.update({ ...base, ...sc.s(t) }, F); ctx.resume(); });
+  return ctx.startRendering(); }
+function fft(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let l = 2; l <= n; l <<= 1) { const a = -2 * Math.PI / l, h = l >> 1; for (let i = 0; i < n; i += l) for (let k = 0; k < h; k++) { const c = Math.cos(a * k), s = Math.sin(a * k), p = i + k, q = p + h, x = re[q] * c - im[q] * s, y = re[q] * s + im[q] * c; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; } } }
+function analyse(b, from = 0, to = b.duration) { let pk = 0, ss = 0, bad = 0, clip = 0, n = 0; for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = from * b.sampleRate | 0; i < to * b.sampleRate && i < d.length; i++) { const v = d[i]; if (!Number.isFinite(v)) bad++; else { const a = Math.abs(v); if (a > pk) pk = a; if (a >= .999) clip++; ss += v * v; n++; } } }
+  const N = 4096, L = b.getChannelData(0), Rr = b.getChannelData(1); let a1 = 0, a2 = 0, xc = 0, xl = 0, xr = 0; for (let o = from * b.sampleRate | 0; o + N < Math.min(L.length, to * b.sampleRate); o += N * 2) { const re = new Float32Array(N), im = new Float32Array(N); for (let i = 0; i < N; i++) { re[i] = L[o + i] * (.5 - .5 * Math.cos(6.2832 * i / N)); xc += L[o + i] * Rr[o + i]; xl += L[o + i] ** 2; xr += Rr[o + i] ** 2; } fft(re, im); for (let k = 1; k < N / 2; k++) { const m = Math.hypot(re[k], im[k]); a1 += m * k * b.sampleRate / N; a2 += m; } }
+  return { peak: +pk.toFixed(3), rms: +Math.sqrt(ss / n).toFixed(4), dB: +(20 * Math.log10(Math.sqrt(ss / n) + 1e-9)).toFixed(1), centroid: Math.round(a1 / (a2 + 1e-12)), corr: +(xc / Math.sqrt(xl * xr + 1e-20)).toFixed(2), clip, nan: bad }; }
+function spectro(bufs) { let c = document.getElementById('sp'); if (!c) { c = document.createElement('canvas'); c.id = 'sp'; c.style = 'position:fixed;left:0;top:0;z-index:9'; document.body.append(c); } c.width = innerWidth; c.height = innerHeight; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); const H = Math.floor(c.height / bufs.length); g.font = '12px monospace';
+  bufs.forEach(([name, b], j) => { const N = 2048, L = b.getChannelData(0), img = g.createImageData(c.width, H); for (let x = 0; x < c.width; x++) { const o = Math.floor(x / c.width * (L.length - N)), re = new Float32Array(N), im = new Float32Array(N); let pk = 0; for (let i = 0; i < N; i++) { re[i] = L[o + i] * (.5 - .5 * Math.cos(6.2832 * i / N)); pk = Math.max(pk, Math.abs(L[o + i])); } fft(re, im);
+      for (let y = 0; y < H - 22; y++) { const f = 50 * Math.pow(320, 1 - y / (H - 22)), k = f / b.sampleRate * N, k0 = Math.floor(k), m = Math.hypot(re[k0], im[k0]) * (1 - k + k0) + Math.hypot(re[k0 + 1], im[k0 + 1]) * (k - k0), d = Math.max(0, Math.min(1, (20 * Math.log10(m + 1e-6) + 45) / 85)), q = (y * c.width + x) * 4; img.data[q] = 255 * Math.min(1, d * 1.8); img.data[q + 1] = 255 * Math.max(0, d * 1.8 - .6); img.data[q + 2] = 255 * (d < .4 ? d * 1.6 : Math.max(0, 1 - d)); img.data[q + 3] = 255; }
+      for (let y = 0; y < 20; y++) { const q = ((H - 1 - y) * c.width + x) * 4, on = y < pk * 20; img.data[q] = on ? 90 : 20; img.data[q + 1] = on ? 220 : 20; img.data[q + 2] = on ? 120 : 20; img.data[q + 3] = 255; } } g.putImageData(img, 0, j * H); g.fillStyle = '#fff'; g.fillText(name + ' ' + b.duration + 's', 6, j * H + 14); for (let s = 0; s < b.duration; s++) g.fillRect(s / b.duration * c.width, (j + 1) * H - 22, 1, 4); }); }
+window.audioTest = async (names = Object.keys(scenes), opt) => { const o = {}, bs = []; for (const n of names) { const t = performance.now(), b = await renderAudio(n, opt); o[n] = { ...analyse(b), ms: Math.round(performance.now() - t) }; bs.push([n, b]); window['buf_' + n] = b; } spectro(bs); return o; };
+window.seg = (n, a, b) => analyse(window['buf_' + n], a, b); window.spectro = spectro; window.renderAudio = renderAudio; window.analyse = analyse;
+
+const live = createAudio(); window.live = live; addEventListener('pointerdown', () => { live.start(); live.event('bell'); });
+let auto = !navigator.webdriver, last = 0; const keys = { 1: () => views.spray('side'), 2: () => views.spray('back'), 3: () => views.fish('side', .5), 4: () => views.gull(0), 5: () => views.flock(), 6: () => views.feather(), 7: () => views.boat(), 8: () => views.dust() }; addEventListener('keydown', e => keys[e.key] && keys[e.key]());
+if (auto) { views.flock(1); r.setAnimationLoop(t => { const dt = Math.min((t - last) / 1000, .05); last = t; step(dt); if (rider.pos.x > 90) rider.pos.x = -60; live.update({ ...base, speed: 15, airborne: 1, wing: 1, liftRatio: 1, altitude: 5 }, dt); render(); }); }
+window.__ready = true;
+</script></body></html>

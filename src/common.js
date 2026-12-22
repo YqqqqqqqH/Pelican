@@ -1,0 +1,86 @@
+// 全局约定：单位 = 米，Y 向上，海平面 y = 0。
+// 车/鸟的局部坐标：+Z 前进，+Y 上，+X 是骑手左手边；原点 = 后轮接地点。
+import * as THREE from 'three';
+
+// 所有材质共享的 uniform（同一对象引用，改 .value 即全局生效）
+export const U = {
+  uTime:      { value: 0 },
+  uSunDir:    { value: new THREE.Vector3(0.5, 0.4, 0.6).normalize() }, // 指向太阳（夜里指向月亮）
+  uSunColor:  { value: new THREE.Color(3.2, 2.7, 2.1) },   // 线性，直射光颜色*强度
+  uSkyZenith: { value: new THREE.Color(0.16, 0.34, 0.72) },// 线性，天顶辐亮度
+  uSkyHorizon:{ value: new THREE.Color(0.62, 0.74, 0.86) },// 线性，地平线辐亮度（雾色）
+  uSunGlow:   { value: new THREE.Color(1.3, 0.95, 0.6) },  // 朝太阳方向的雾内散射色
+  uFogDensity:{ value: 0.00085 },
+  uFogHeight: { value: 90 },                                // 雾随高度衰减的尺度
+  uWind:      { value: new THREE.Vector2(2.2, 1.0) },       // 世界风速 xz, m/s
+  uNight:     { value: 0 },                                 // 0 白天 → 1 夜晚
+  uRiderPos:  { value: new THREE.Vector3() },               // 骑手世界坐标（草被压弯等）
+};
+
+export const GLSL_ATMOS = /* glsl */`
+uniform vec3 uSunDir, uSkyHorizon, uSunGlow; uniform float uFogDensity, uFogHeight;
+vec3 applyAtmos(vec3 col, vec3 worldPos, vec3 camPos){
+  vec3 d = worldPos - camPos; float dist = length(d); vec3 v = d / max(dist, 1e-4);
+  float h0 = max(camPos.y, 0.), h1 = max(worldPos.y, 0.);
+  float dh = h1 - h0;
+  float k = abs(dh) < .5 ? exp(-h0 / uFogHeight)
+          : uFogHeight * (exp(-h0 / uFogHeight) - exp(-h1 / uFogHeight)) / dh;
+  float T = exp(-uFogDensity * dist * k);
+  float mu = max(dot(v, uSunDir), 0.);
+  vec3 ins = mix(uSkyHorizon, uSunGlow, pow(mu, 6.) * .75);
+  return col * T + ins * (1. - T);
+}`;
+
+export const GLSL_NOISE = /* glsl */`
+float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.);
+  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<5;i++){ s+=a*vnoise(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.3; a*=.5; } return s; }`;
+
+// 给任意内置材质（Standard/Physical/Lambert/Basic）接上统一的空气透视和共享 uniform。
+// hook(shader) 可继续改写 shader。必须用它，不要用 scene.fog。
+export function atmosphere(mat, hook, key = '') {
+  mat.onBeforeCompile = (s) => {
+    for (const k in U) s.uniforms[k] = U[k];
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAtmosPos;\nuniform float uTime; uniform vec2 uWind; uniform vec3 uRiderPos;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 awp = vec4(transformed, 1.);
+          #ifdef USE_INSTANCING
+            awp = instanceMatrix * awp;
+          #endif
+          vAtmosPos = (modelMatrix * awp).xyz; }`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAtmosPos;\nuniform float uTime, uNight; uniform vec3 uSunColor, uSkyZenith;\n' + GLSL_NOISE + GLSL_ATMOS)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+        gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vAtmosPos, cameraPosition);`);
+    hook && hook(s);
+  };
+  const id = key || (hook ? hook.toString() : 'plain');
+  mat.customProgramCacheKey = () => 'atmos|' + id;
+  return mat;
+}
+
+export const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const damp = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
+export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// 按鹈鹕身材定做的单车几何（米，局部坐标，[x,y,z]）
+export const BIKE = {
+  wheelR: 0.25,               // 含轮胎外半径
+  tyreR: 0.019,
+  wheelbase: 0.86,
+  rearAxle: [0, 0.25, 0], frontAxle: [0, 0.25, 0.86],
+  bb: [0, 0.245, 0.33],       // 中轴
+  crank: 0.085,               // 曲柄长
+  pedalX: 0.095,              // 踏板中心横向距离（左 +，右 -）
+  headAngle: 71 * Math.PI / 180, // 头管与地面夹角
+  headTop: [0, 0.66, 0.655],  // 头管上端；转向轴穿过此点，沿 (0,-sin71,+cos71) 向下
+  saddle: [0, 0.655, 0.12],   // 坐垫上表面中心
+  gripX: 0.235, grip: [0, 0.80, 0.63], // 直行时把套中心（左 +x，右 -x）
+  chainring: 34, cog: 11,     // 齿数；链节距 0.0127
+};

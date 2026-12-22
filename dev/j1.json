@@ -1,0 +1,1 @@
+[["_g1", "fly(82);return gripGap()"], ["_g2", "fly(86);return gripGap()"], ["_g3", "fly(90);return gripGap()"], ["_g4", "fly(96);return gripGap()"], ["scA", "fly(88);return D('scoop',.5)"], ["scB", "fly(88);L(1.6,1.1,1.5,0,.75,.55,38,0)"], ["scC", "fly(92);L(.5,1.0,2.6,.1,.6,.4,36,0);return S.pel.billTip(S.r.pos.clone()).y+S.r.y"]]

@@ -1,0 +1,1 @@
+[["g0", "fly(180);let g=0;while(S.r.fishState!==2&&g++<900)S.run(1/60);window.gs=S.track.wrap(S.r.s);D('fishy',.6);return gs"], ["g1", "S.run(.7);D('fishy',.6)"], ["g2", "S.run(.6);D('fishy',.6)"], ["g3", "S.run(.9);D('fishy',.6)"]]

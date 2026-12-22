@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+import * as THREE from 'three'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { U, BIKE } from '../src/common.js'; import { createPelican } from '../src/pelican.js';
+const r=new THREE.WebGLRenderer({antialias:true}); r.setSize(innerWidth,innerHeight); r.toneMapping=THREE.AgXToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFShadowMap; document.body.append(r.domElement);
+const sc=new THREE.Scene(); sc.background=new THREE.Color(.16,.30,.46); const pm=new THREE.PMREMGenerator(r); sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture; sc.environmentIntensity=.55; U.uFogDensity.value=0;
+const sun=new THREE.DirectionalLight(new THREE.Color(1,.86,.68),4.2); U.uSunDir.value.set(.75,.55,.45).normalize(); sun.position.copy(U.uSunDir.value).multiplyScalar(6).add(new THREE.Vector3(0,.8,.3)); sun.target.position.set(0,.8,.3); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); const c=sun.shadow.camera; c.left=c.bottom=-1.8;c.right=c.top=1.8;c.near=1;c.far=12; sun.shadow.bias=-.0004; sun.shadow.normalBias=.012; sc.add(sun,sun.target);
+const g=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:0x6d6a63,roughness:.95})); g.rotation.x=-Math.PI/2; g.receiveShadow=true; sc.add(g);
+const p=createPelican({quality:2}); sc.add(p.group); let bike=null;
+try{ const m=await import('../src/bike.js'); bike=m.createBike({quality:2}); sc.add(bike.group);}catch(e){ console.log('no bike',e.message); }
+if(!bike){ const L=(a,b,w=.012,k=0xc44a3a)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),m=new THREE.Mesh(new THREE.CylinderGeometry(w,w,A.distanceTo(B)),new THREE.MeshStandardMaterial({color:k,roughness:.4}));m.position.lerpVectors(A,B,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.sub(A).normalize());m.castShadow=true;sc.add(m)}; for(const z of[0,.86]){const w=new THREE.Mesh(new THREE.TorusGeometry(.231,.019,12,60),new THREE.MeshStandardMaterial({color:0x222222}));w.rotation.y=Math.PI/2;w.position.set(0,.25,z);sc.add(w)} L(BIKE.rearAxle,BIKE.bb);L(BIKE.bb,BIKE.saddle);L(BIKE.saddle,BIKE.headTop);L(BIKE.headTop,BIKE.frontAxle);L(BIKE.bb,[0,.55,.69]);L([-.27,.8,.62],[.27,.8,.62]);L([0,.8,.62],BIKE.headTop);}
+const cam=new THREE.PerspectiveCamera(28,innerWidth/innerHeight,.02,100);
+const base={crankAngle:.6,steer:0,speed:0,spread:0,flapAmp:0,flapPhase:0,crouch:0,flight:0,scoop:0,headYaw:0,headPitch:0,jaw:0,fill:0,lift:0,sway:1,stand:0,load:0,tailFan:0,fishKick:0};
+window.view=(pos,tgt,fov=28,s={})=>{cam.position.set(...pos);cam.lookAt(...tgt);cam.fov=fov;cam.updateProjectionMatrix();const q={...base,...s};for(let i=0;i<60;i++)p.update(q,1/60);bike&&bike.update({rearAngle:0,frontAngle:0,crankAngle:q.crankAngle,pedalTiltL:p.state.tiltL,pedalTiltR:p.state.tiltR,steer:q.steer,speed:q.speed,brake:0,bell:0},1/60);r.render(sc,cam);return [r.info.render.calls,r.info.render.triangles]};
+view([3,1.2,.8],[0,.8,.3]); requestAnimationFrame(()=>window.__ready=true);
+</script></body></html>

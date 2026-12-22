@@ -1,0 +1,1 @@
+{"name":"pelican-limit","private":true,"type":"module","scripts":{"dev":"node dev/server.mjs","build":"node dev/build.mjs"},"dependencies":{"esbuild":"^0.28.2","playwright-core":"^1.66.1","three":"^0.188.0"}}

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>离地速度</title>
+<meta name="claude:search" content="A real-time 3D scene of a white pelican riding a small coral bicycle around a Mediterranean island road, then spreading its wings, lifting off a broken cliff road, scooping a fish from the bay and landing on the far side. Watch the automatic film, orbit the camera, change the time of day, or ride it yourself with the keyboard. Also: pelican on a bicycle, WebGL game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--ink:#fffdf6;--dim:rgba(255,253,246,.78);--y:#ffc22e}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;overflow:hidden;background:#17466b;color:var(--ink);font:15px/1.5 "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Noto Sans SC",sans-serif;-webkit-user-select:none;user-select:none}
+#stage,#stage canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#stage canvas:active{cursor:grabbing}
+#ui{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s;text-shadow:0 1px 3px rgba(8,28,44,.55),0 0 18px rgba(8,28,44,.35)}.ready #ui{opacity:1}.clean #ui{opacity:0;visibility:hidden}
+#tip{position:fixed;left:50%;top:18%;transform:translateX(-50%);margin:0;padding:8px 16px;background:rgba(12,40,62,.72);border-radius:3px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:4}#tip.on{opacity:1}#tip:empty{display:none}
+h1{position:absolute;left:clamp(16px,3.2vw,44px);top:clamp(14px,3vw,36px);margin:0;font:600 clamp(26px,3.4vw,44px)/1.05 "Songti SC","Noto Serif SC","STSong","SimSun",serif;letter-spacing:.04em}
+h1 small{display:block;margin-top:10px;font:400 14px/1.6 "PingFang SC","Microsoft YaHei UI",sans-serif;letter-spacing:0;color:var(--ink);width:fit-content;max-width:23em;padding:6px 10px;background:rgba(12,40,62,.42);border-radius:3px;text-shadow:none;transition:opacity 1.6s}.settled h1 small{opacity:0}
+#gauge{position:absolute;left:clamp(16px,3.2vw,44px);bottom:clamp(16px,3vw,36px);width:min(320px,calc(100vw - 32px))}
+#speed{display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}#kmh{font:300 clamp(48px,6vw,76px)/.95 "Segoe UI","Helvetica Neue",sans-serif;letter-spacing:-.03em}
+#bar{position:relative;height:6px;margin:12px 0 8px;background:rgba(255,253,246,.28)}#fill{position:absolute;inset:0;background:var(--ink);transform-origin:left;transform:scaleX(0)}
+#bar i{position:absolute;left:71.43%;top:-7px;width:2px;height:20px;background:var(--y)}#bar b{position:absolute;left:71.43%;top:-29px;transform:translateX(-50%);font-weight:500;font-size:13px;color:var(--y);white-space:nowrap}
+#gauge p{margin:0;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}.fly #fill{background:var(--y)}.fly #state{color:var(--y)}
+nav{position:absolute;right:clamp(10px,2.6vw,36px);bottom:clamp(12px,2.6vw,30px);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:min(620px,calc(100vw - 20px))}
+button{pointer-events:auto;min-height:44px;padding:0 14px;border:0;border-radius:3px;background:rgba(12,40,62,.42);color:var(--ink);font:inherit;cursor:pointer;touch-action:manipulation;transition:background .15s}button:hover{background:rgba(12,40,62,.72)}button:focus-visible{outline:2px solid var(--y);outline-offset:2px}#bFly{background:var(--y);color:#1d2b34;font-weight:600}#bFly:hover{background:#ffd363}
+#keys{position:absolute;right:clamp(16px,2.6vw,36px);top:clamp(16px,3vw,36px);margin:0;font-size:14px;line-height:1.9;color:var(--dim);text-align:right;display:none;padding:10px 14px;background:rgba(12,40,62,.42);border-radius:3px}#keys b{color:var(--ink);font-weight:500}.manual #keys{display:block}
+#touch{display:none}@media(pointer:coarse){#keys{display:none!important}.manual #touch{display:grid;position:absolute;inset:auto 12px 128px 12px;grid-template-columns:64px 64px 1fr 64px 84px;gap:8px}#touch button{height:64px;padding:0;touch-action:none}}
+@media(max-width:760px){#gauge{bottom:122px}nav{left:10px;justify-content:flex-start}nav button{padding:0 11px;font-size:14px}.manual #touch{bottom:260px}}
+@media(max-height:480px){#gauge{width:200px;bottom:14px}#kmh{font-size:40px}#gauge p{font-size:13px}nav{left:auto;justify-content:flex-end;max-width:calc(100vw - 250px);flex-wrap:nowrap}nav button{padding:0 9px;font-size:13px;white-space:nowrap}.manual #touch{bottom:112px}h1 small{font-size:13px;max-width:26em}}
+@media(max-height:480px) and (max-width:760px){nav #bBell{display:none}nav button{padding:0 7px}}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#17466b;transition:opacity 1.1s;z-index:5}#load.gone{opacity:0;pointer-events:none}#load strong{font:600 clamp(32px,5vw,52px)/1 "Songti SC","Noto Serif SC","STSong","SimSun",serif;letter-spacing:.06em}#load div{width:220px;height:3px;background:rgba(255,253,246,.25)}#lbar{display:block;height:100%;width:0;background:var(--y);transition:width .25s}#ltext{margin:0;color:var(--dim)}#lnote{margin:14px 0 0;max-width:23em;padding:0 20px;text-align:center}
+</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<div id="stage"></div>
+<div id="ui"><h1>离地速度<small>鹈鹕连车重 18 公斤。骑到每小时 48 公里再张开翅膀，升力就等于体重。</small></h1>
+<p id="keys"><b>W / S</b> 蹬车、刹车<br><b>A / D</b> 转向<br><b>空格</b> 展翼，同时按 W 扇翅<br><b>X</b> 跳　<b>Q</b> 抬前轮　<b>E</b> 车铃<br><b>F</b> 去断崖　<b>H</b> 隐藏界面</p>
+<section id="gauge" aria-label="仪表"><div id="speed"><span id="kmh">0</span><span>km/h</span></div><div id="bar"><span id="fill"></span><i></i><b>体重 177 N</b></div><p><span id="state">升力</span> <span id="newton">0</span> N</p></section>
+<div id="touch"><button data-k="left">左</button><button data-k="right">右</button><span></span><button data-k="space">展翼</button><button data-k="up">蹬</button></div>
+<nav><button id="bFly">直接看起飞</button><button id="bAuto">我来骑</button><button id="bCam">镜头：导演</button><button id="bTime">时间：傍晚前</button><button id="bBell">车铃</button><button id="bSnd" aria-pressed="false">开声音</button></nav></div>
+<div id="load"><strong>离地速度</strong><div><span id="lbar"></span></div><p id="ltext">准备</p><p id="lnote">鹈鹕连车重 18 公斤。骑到每小时 48 公里再张开翅膀，升力就等于体重。</p></div>
+<p id="tip" role="status"></p>
+<script type="module" src="/src/main.js"></script>
+</body></html>

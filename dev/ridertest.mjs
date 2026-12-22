@@ -1,0 +1,4 @@
+import { createTrack } from '../src/track.js'; import { createRider, LIFTOFF } from '../src/rider.js';
+const t = createTrack(), R = createRider(t, null), r = R.r; console.log('liftoff km/h', LIFTOFF * 3.6);
+R.warp(560, 6); let T = 0, next = 0; for (let i = 0; i < 120 * 200; i++) { R.step(1 / 120); T += 1 / 120; for (const e of r.events) console.log(T.toFixed(1), JSON.stringify(e)); r.events.length = 0;
+  const dense = R.toLip() < 110 || R.inGap(r.s); if (T > next) { next = T + (dense ? .5 : 6); console.log(T.toFixed(1), 's', t.wrap(r.s).toFixed(0), 'v', r.v.toFixed(1), 'd', r.d.toFixed(2), 'lean', (r.lean * 57.3).toFixed(1), 'steer', (r.steer * 57.3).toFixed(1), 'y', r.y.toFixed(2), 'LR', r.liftRatio.toFixed(2), 'fl', r.flapAmp.toFixed(2), 'pit', (r.pitch * 57).toFixed(0), 'rpm', (r.crankV * 9.55).toFixed(0), 'fish', r.fishState); } if (r.laps && t.wrap(r.s) > 560) break; }
