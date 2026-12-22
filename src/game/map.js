@@ -17,7 +17,7 @@ export function createMap() {
   const sdBeach = (x, z) => sdBox(x, z, 1318, -10, 114, 456, 70);
   const sdMansion = (x, z) => Math.hypot((x - 1150) / 1.0, (z - 20) / 1.55) - 34;
   const landSD = (x, z) => Math.min(sdMain(x, z), sdBeach(x, z), sdMansion(x, z));
-  const plat = (x, z) => { const o = (a, b) => Math.hypot(Math.max(a - x, 0), Math.max(b - z, 0)); return 1 - smooth(.5, 9, Math.min(o(534, -307), o(543, -417), Math.max(-292 - z, 0), Math.max(648 - x, 0))); };
+  const plat = (x, z) => { const o = (a, b) => Math.hypot(Math.max(a - x, 0), Math.max(b - z, 0)); return 1 - smooth(.5, 9, Math.min(o(534, -307), o(543, -417), Math.hypot(Math.max(-292 - z, 0), Math.max(534 - x, 0)), Math.hypot(Math.max(648 - x, 0), Math.max(-480 - z, 0)))); };
   function heightAt(x, z) { const y = height0(x, z); if (x > 668 || z > -262 || y >= BASE - .001) return y; const k = plat(x, z); return k > 0 ? lerp(y, BASE, k) : y; } // 湿地混合会压塌监狱一带的平台，这里托回来
   function height0(x, z) { // 只含自然地面/填海平台，不含桥、路缘、屋顶
     if (x < 470 || x > 1700 || z < -720 || z > 740) return SEA_FLOOR;
