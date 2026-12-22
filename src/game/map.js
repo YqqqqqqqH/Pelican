@@ -135,6 +135,8 @@ export function createMap() {
   const GC = 24, cg = new Map(), ck = (i, j) => i * 4096 + j; // 碰撞格
   for (const c of colliders) { const ex = Math.abs(c.c) * c.hx + Math.abs(c.s) * c.hz, ez = Math.abs(c.s) * c.hx + Math.abs(c.c) * c.hz; for (let i = Math.floor((c.x - ex) / GC); i <= Math.floor((c.x + ex) / GC); i++) for (let j = Math.floor((c.z - ez) / GC); j <= Math.floor((c.z + ez) / GC); j++) { const k = ck(i + 100, j + 100); (cg.get(k) || cg.set(k, []).get(k)).push(c); } }
   const seen = new Uint32Array(colliders.length + 4096); let stamp = 0;
+  const hitL = { x: 0, z: 0 }, hitO = []; // 精确判断：圆里有没有碰撞体（near 只到格子）
+  function hits(x, z, r) { for (const c of near(x, z, r, hitO)) { toLocal(c, x, z, hitL); const a = Math.max(0, Math.abs(hitL.x) - c.hx), b = Math.max(0, Math.abs(hitL.z) - c.hz); if (a * a + b * b < r * r) return true; } return false; }
   function near(x, z, rad, out = []) { out.length = 0; stamp++; for (let i = Math.floor((x - rad) / GC); i <= Math.floor((x + rad) / GC); i++) for (let j = Math.floor((z - rad) / GC); j <= Math.floor((z + rad) / GC); j++) { const l = cg.get(ck(i + 100, j + 100)); if (l) for (const c of l) if (!c.off && seen[c.id] !== stamp) { seen[c.id] = stamp; out.push(c); } } return out; }
   function addCollider(x, z, hx, hz, rot, y0, y1, kind, ref) { const c = addCol(x, z, hx, hz, rot, y0, y1, kind, ref), r = Math.hypot(hx, hz); for (let i = Math.floor((x - r) / GC); i <= Math.floor((x + r) / GC); i++) for (let j = Math.floor((z - r) / GC); j <= Math.floor((z + r) / GC); j++) { const k = ck(i + 100, j + 100); (cg.get(k) || cg.set(k, []).get(k)).push(c); } return c; }
   // 局部坐标：c 的 +X/+Z 轴。lx = 沿局部 X
@@ -161,5 +163,5 @@ export function createMap() {
   // 红绿灯：axis 0 = 东西向，1 = 南北向。返回 'g' | 'y' | 'r'
   const CYC = 22; const signal = (nodeId, axis, t) => { const p = (t + nodeId * 3.7) % CYC, q = axis ? p : (p + CYC / 2) % CYC; return q < CYC / 2 - 3 ? 'g' : q < CYC / 2 - .8 ? 'y' : 'r'; };
   for (const k in sites) { sites[k].y = Math.max(sites[k].y, deckAt(sites[k].x, sites[k].z) ?? -99); } sites.heliport.y = BASE + CURB + 26;
-  return { nodes, edges, blocks, buildings, props, parking, moorings, colliders, decks, sites, BASE, CURB, SW, landSD, heightAt, groundY, districtAt, deckAt, surfaceAt, raycast, near, addCollider, toLocal, nearestEdge, nearestNode, path, signal, shipCol, bounds: { x0: -480, x1: 1568, z0: -760, z1: 760 } };
+  return { nodes, edges, blocks, buildings, props, parking, moorings, colliders, decks, sites, BASE, CURB, SW, landSD, heightAt, groundY, districtAt, deckAt, surfaceAt, raycast, near, hits, addCollider, toLocal, nearestEdge, nearestNode, path, signal, shipCol, bounds: { x0: -480, x1: 1568, z0: -760, z1: 760 } };
 }
