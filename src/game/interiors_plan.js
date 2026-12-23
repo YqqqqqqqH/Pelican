@@ -66,9 +66,10 @@ export const RT = {
   cellblock: ['监区', 'conc', 'paint2', 'tube', 'w:reception w:elevator g:readtable,3.8,3.4,6 w:bench*4 h:poster*3 w:lockers*3 w:washer*2 w:cratepile w:piano?.4 h:clock w:bin', 'cop*2 inmate*2'],
   mess: ['食堂', 'conc', 'paint2', 'tube', 'b:noodlebar g:readtable,3,2.3,6 w:bin w:elevator', 'keeper=penguin@noodlebar inmate*4@readtable cop'],
   guardroom: ['看守室', 'tile', 'paint', 'tube', 'w:desk w:lockers w:sofa w:cooler w:console h:clock', 'cop@desk'],
-  watchroom: ['瞭望室', 'plank', 'paint2', 'pend', 'm:scope c:search w:desk w:stairs h:poster w:lockers', 'cop'],
+  watchroom: ['瞭望室', 'plank', 'paint2', 'pend', 'w:stairs m:scope c:search w:desk h:poster w:lockers', 'cop'],
   watchlow: ['楼梯间', 'conc', 'brick', 'tube', 'w:stairs w:cratepile w:barrels w:broom h:breaker', ''],
   market: ['鱼市大厅', 'wet', 'conc', 'bay', 'g:fishstall,3.6,3.6,14 b:auction w:fishcrate*5 w:freezer*2 w:cratepile*2 w:forklift', 'keeper*5@fishstall cust*4 staff'],
+  agency: ['事务所', 'tile', 'paint', 'panel', 'w:reception g:desk,2.2,2.2,3 w:filing*2 w:bench w:cooler c:plant*2 h:whiteboard h:poster*3 h:clock w:safe?.5', 'keeper@reception clerk@desk cust*2'],
   icehouse: ['冰库', 'conc', 'frost', 'tube', 'w:fishcrate*4 w:freezer*2 w:rack w:cratepile', 'staff=penguin'],
   manorhall: ['大厅', 'marble', 'panel', 'chand', 'r:rug w:stairs b:fireplace w:sofa*2 w:piano c:plant*4 h:gwall*4 w:sculpture w:dresser', 'butler guard cust?.6'],
   collection: ['收藏室', 'parquet', 'dark', 'spot', 'h:gwall*5 w:showcase*3 m:sculpture w:safe w:safeboxes', 'guard?.7'],
@@ -82,9 +83,9 @@ export const RT = {
   stacks: ['书库', 'plank', 'paint', 'tube', 'g:bigshelf,2.4,1.5,14 w:desk w:bigshelf*2', 'reader*2'],
   roofden: ['阁楼', 'plank', 'brick', 'pend', 'w:cratepile*2 w:barrels w:sofa w:goodsShelf w:broom h:breaker r:rug c:plant', 'squat?.5'],
 };
-const NAMES = { home: '民居', flat: '公寓', noodle: '面馆', cafe: '咖啡馆', bakery: '烘焙坊', barber: '理发店', books: '书店', grocery: '杂货铺', pharmacy: '药房', repair: '修理铺', netcafe: '网吧', laundry: '洗衣房', boutique: '时装店', warehouse: '仓库', coldstore: '冷库', factory: '机器人工厂', gallery: '画廊', studio: '工作室', lab: '研究所', office: '写字楼', library: '图书馆', school: '学校', bank: '银行', cityhall: '市政厅', police: '警察局', hospital: '医院', mall: '百货', hotel: '酒店', bar: '酒吧', club: '舞厅', prison: '监狱', watchtower: '瞭望塔', fishhall: '鱼市', mansion: '公馆' }; export { NAMES as KINDS };
-const SHOPS = ['noodle', 'cafe', 'bakery', 'barber', 'books', 'grocery', 'pharmacy', 'repair', 'netcafe', 'laundry', 'boutique'];
-const byName = n => /理发|美容|影楼|纹身/.test(n) ? 'barber' : /修|五金|磨刀|手机/.test(n) ? 'repair' : /网/.test(n) ? 'netcafe' : /洗|浴/.test(n) ? 'laundry' : /诊|药|牙|足疗|眼镜/.test(n) ? 'pharmacy' : /时装|鞋|裤|床品/.test(n) ? 'boutique' : /咖啡|奶茶|茶馆|冰室|冷饮/.test(n) ? 'cafe' : /烘焙/.test(n) ? 'bakery' : /补习|报社|驾校|邮局|唱片|算命/.test(n) ? 'books' : /酒吧|台球/.test(n) ? 'bar' : /舞厅|歌厅/.test(n) ? 'club' : /面|海鲜|餐|肠粉|火锅|小馆|排档|自助|外卖/.test(n) ? 'noodle' : 'grocery';
+const NAMES = { home: '民居', flat: '公寓', noodle: '面馆', cafe: '咖啡馆', bakery: '烘焙坊', barber: '理发店', books: '书店', grocery: '杂货铺', pharmacy: '药房', repair: '修理铺', netcafe: '网吧', laundry: '洗衣房', boutique: '时装店', agency: '事务所', warehouse: '仓库', coldstore: '冷库', factory: '机器人工厂', gallery: '画廊', studio: '工作室', lab: '研究所', office: '写字楼', library: '图书馆', school: '学校', bank: '银行', cityhall: '市政厅', police: '警察局', hospital: '医院', mall: '百货', hotel: '酒店', bar: '酒吧', club: '舞厅', prison: '监狱', watchtower: '瞭望塔', fishhall: '鱼市', mansion: '公馆' }; export { NAMES as KINDS };
+const SHOPS = ['noodle', 'cafe', 'bakery', 'barber', 'books', 'grocery', 'pharmacy', 'repair', 'netcafe', 'laundry', 'boutique', 'agency'];
+const byName = n => /公寓|民宿|旅店/.test(n) ? 'home' : /保险|保安|房产|旅行社|快递|婚介|当铺|彩票|失物/.test(n) ? 'agency' : /珠宝|银楼|表行/.test(n) ? 'boutique' : /理发|美容|影楼|纹身/.test(n) ? 'barber' : /修|五金|磨刀|手机/.test(n) ? 'repair' : /网/.test(n) ? 'netcafe' : /洗|浴/.test(n) ? 'laundry' : /诊|药|牙|足疗|眼镜/.test(n) ? 'pharmacy' : /时装|鞋|裤|床品/.test(n) ? 'boutique' : /咖啡|奶茶|茶馆|冰室|冷饮/.test(n) ? 'cafe' : /烘焙/.test(n) ? 'bakery' : /补习|报社|驾校|邮局|唱片|算命/.test(n) ? 'books' : /酒吧|台球/.test(n) ? 'bar' : /舞厅|歌厅/.test(n) ? 'club' : /面|海鲜|餐|肠粉|火锅|小馆|排档|自助|外卖/.test(n) ? 'noodle' : 'grocery';
 const SUR = '贝利 麻三 苏灰 阿嘎 老潮 白婶 胖喙 冯沙 细脚 何湾 汤姆鸭 梅雨 小咸 黄蹼 秦羽 陆滩 高帆 柳鳍'.split(' '), LOFT = ['白墙画廊', '一地颜料工作室', '看不懂艺术空间', '第七版草稿画廊', '羽痕工作室', '涨潮画廊', '侧面艺术中心', '未完成工作室'], TOWER = ['海沫大厦', '长喙中心', '潮位广场', '第三方大厦', '风向楼', '东湾一座', '东湾二座'], DECO = ['珊瑚', '贝母', '橘滩', '蓝礁', '月汐', '粉翅', '潮声', '长堤'];
 export function classify(map, atlasSigns) { // 每栋楼定下类型、名字、层数；四处地标固定
   const L = {}, off = [], ware = [], lofts = []; for (const b of map.buildings) { if (b.style === 'office' && !b.sign) off.push(b); if (b.style === 'warehouse' && !b.name) ware.push(b); if (b.style === 'loft') lofts.push(b); }
