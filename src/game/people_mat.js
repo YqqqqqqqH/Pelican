@@ -36,7 +36,7 @@ bool personV(out vec3 P, out vec3 N, bool shadow){
   vec3 p = position, n = normal; int code = int(aF.w + .5);
   if (code == 1) { vec4 q1 = pt(${QV + 1}), q2 = pt(${QV + 2}); bool arm = aF.y < 1.5; float len = arm ? q1.x : q1.y, t = aF.x, k = smoothstep(len + .012, len - .030, t); float a = (arm ? .0075 : .0085) * k; if (len < .97) a += (arm ? .009 : .016) * k * smoothstep(len - .34, len, t); else a += (arm ? .0 : .010) * smoothstep(.62, .95, t) * k; a += k * .0035 * sin(t * 46. + p.x * 60. + aF.y * 3.); if (!arm) a = mix(a, .016 + .006 * smoothstep(.06, .0, abs(t - q1.z - .03)), smoothstep(q1.z - .012, q1.z + .012, t)); p += n * a; p += n * aF.z * q2.x * .025; }
   else if (code == 3) { vec4 q2 = pt(${QV + 2}); p += n * (aF.x * q2.x * .125 + aF.y * q2.y * .050 + aF.z * q2.y * .022); }
-  else if (code == 4) p -= n * aF.x * aF.y * pt(${QV + 2}).z;
+  else if (code == 4) { float hf = pt(${QV + 2}).z; p -= n * aF.x * aF.y * hf; float ty = max(0., p.y - 1.683) * hf; p.y -= ty * .6; p.xz = mix(p.xz, vec2(0., .016) + (p.xz - vec2(0., .016)) * .86, smoothstep(0., .02, ty)); }
   else if (code == 5) { vec4 q6 = pt(${QV + 6}); p.z += aF.x * q6.y * .012; p.x *= 1. + aF.y * q6.z; p.y -= aF.x * aF.x * max(q6.y, 0.) * .003; }
   else if (code == 6) { float b = pt(${QV + 4}).z; p.y += .0065 * b * (b < 0. ? .3 + aF.x : 1.); }
   else if (code >= 10) { vec4 q3 = pt(${QV + 3}); int id = code - 10; bool left = aF.z > 0.; float L = abs(aF.z), c = left ? q3.x : q3.y, po = left ? q3.z : q3.w; if (id == 0) c *= 1. - po; else if (id < 4) c = mix(c, 1., po); float k = c * 3.9 / L, s = aF.x, h = aF.y; vec3 X = vec3(left ? ${CA.toFixed(5)} : -${CA.toFixed(5)}, -${SA.toFixed(5)}, 0.), Y = vec3(left ? ${SA.toFixed(5)} : -${SA.toFixed(5)}, ${CA.toFixed(5)}, 0.);
