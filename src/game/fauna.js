@@ -10,7 +10,7 @@ export function createFauna(g) {
   const t0 = performance.now(), { scene, world: W, player: p, map, eff, quality } = g, sea = createSeaLayer(g), B = createBodies({ scene, quality, cap: 176 }), lakes = map.blocks.filter(b => b.lake).map(b => b.lake), L = [], threats = [], v = new THREE.Vector3(), P = { x: 0, y: 0, z: 0 };
   const api = { list: L, threats, bodies: B, sea, hud: true, calm: 0, herd: false, NAME, wrap: null }; api.swarm = createSwarms({ g, scene, world: W, sea, quality }); const swarm = api.swarm;
   const bins = map.props.filter(q => q.type === 'bin' || q.type === 'stall'), trees = map.props.filter(q => q.type === 'tree'), cover = map.props.filter(q => q.type === 'bench' || q.type === 'stall' || q.type === 'lounger' || q.type === 'umbrella' || q.type === 'busstop');
-  const snd = (n, vol, c, rate = 1, ref = 10) => g.sound?._?.shot?.(n, vol, { x: c.x, y: c.y + .4, z: c.z, ref, rate }); api.snd = snd;
+  const snd = (n, vol, c, rate = 1, ref = 10) => g.sound?._?.shot?.(n, vol, { x: c.x, y: (c.y ?? p.pos.y) + .4, z: c.z, ref, rate }); api.snd = snd;
   const wake = (c, s = .5, r = .4) => { if (c.dist > 110) return; if (c.lake) { if (R() < .3) eff.mist(c.x, 2.32, c.z, 1, .35 * s, .35); } else g.ocean.disturb(c.x, c.z, s, r); }; api.wake = wake;
   // ── 藏身处 ── 苇丛与地面模块同一条解析式；灌木列表拿不到，用湖边那一圈近似
   const n2 = (x, z) => S(x * .21 + S(z * .13) * 2) + S(z * .27 + 1.7 * S(x * .09)) + .6 * S(x * .71 + z * .53);
