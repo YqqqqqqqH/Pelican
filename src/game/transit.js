@@ -1,5 +1,5 @@
 // 交通总装：轻轨、机场、缆车、公交乘客、气球等。契约 createTransit(g) → {update,use,hint,save,load}
-import * as THREE from 'three'; import { createLine, posAt, nearS, LEN } from './transit_line.js'; import { createTrains } from './transit_train.js';
+import * as THREE from 'three'; import { createLine, posAt, nearS, LEN } from './transit_line.js'; import { createTrains } from './transit_train.js'; import { createAirport } from './transit_airport.js';
 export function createTransit(g) {
   const t0 = performance.now(), p = g.player, line = createLine(g); g.scene.add(line.group); g.city.setLights([...(g.ground.lights || []), ...(g.buildings.neon || []), ...line.lights]);
   const tell = (t, dur) => g.ui?.hint ? g.ui.hint(t, dur) : g.emit('hint', { t }); const rail = createTrains(g, line, tell);
@@ -12,5 +12,5 @@ export function createTransit(g) {
     update(dt) { rail.update(dt); lifts(dt); screen(dt); for (const q of parts) q.update?.(dt); line.update(dt, g.camera.position); },
     use() { if (rail.act(false)) return true; for (const q of parts) if (q.use?.()) return true; return false; }, hint() { const h = rail.act(true); if (h) return h; for (const q of parts) { const t = q.hint?.(); if (t) return t; } return null; },
     save: () => Object.fromEntries(parts.filter(q => q.save).map(q => [q.name, q.save()])), load(s) { if (s) for (const q of parts) q.load?.(s[q.name]); } };
-  api.ms = Math.round(performance.now() - t0); return api;
+  g.transit = api; api.airport = createAirport(g, tell); parts.push(api.airport); api.ms = Math.round(performance.now() - t0); return api;
 }

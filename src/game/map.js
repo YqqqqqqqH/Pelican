@@ -5,7 +5,7 @@ import { clamp, lerp, smooth, rng } from '../common.js';
 
 export const BASE = 2.2, CURB = .15, SEA_FLOOR = -9;
 export const DIST = { // 街区类型 → 中文名
-  downtown: '金喙中心区', arts: '涂鸦仓库区', market: '旧鱼市', suburb: '芦花里', port: '喙湾港', beach: '羽滩', prison: '鸟笼监狱', park: '潮汐公园', wetland: '苇荡', mansion: '星鱼岛', island: '盐风岛', sea: '外海', bay: '喙湾', bridge: '跨海大桥' };
+  downtown: '金喙中心区', arts: '涂鸦仓库区', market: '旧鱼市', suburb: '芦花里', port: '喙湾港', beach: '羽滩', prison: '鸟笼监狱', park: '潮汐公园', wetland: '苇荡', mansion: '星鱼岛', island: '盐风岛', sea: '外海', bay: '喙湾', bridge: '跨海大桥', airport: '浮岛机场' };
 
 const sdBox = (x, z, cx, cz, hx, hz, r) => { const a = Math.abs(x - cx) - hx + r, b = Math.abs(z - cz) - hz + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
 const nse = (x, z) => Math.sin(x * .061 + 1.3) * Math.cos(z * .047 - .7) + .5 * Math.sin(x * .13 - z * .11 + 2.1) + .25 * Math.sin(x * .31 + z * .27);
@@ -111,10 +111,11 @@ export function createMap() {
   // 港口：岸吊、货轮、码头
   for (const x of [820, 900, 985]) { prop('crane', x, 462, 0, 1); for (const [a, c] of [[-8, -6], [8, -6], [-8, 6], [8, 6]]) addCol(x + a, 462 + c, .7, .7, 0, 0, 34, 'prop'); }
   prop('ship', 905, 502, Math.PI / 2, 1, { y: 0 }); const shipCol = addCol(905, 502, 62, 10, 0, -5, 7.5, 'ship');
-  site('dock', '五号码头', 760, 468, 0); site('marina', '湾滨游艇码头', 1090, 70, Math.PI / 2); site('heliport', '金喙塔停机坪', 1010, -119, 0, {});
-  for (let i = 0; i < 6; i++) { moorings.push({ x: 1104, z: 22 + i * 16, rot: Math.PI / 2 }); } moorings.push({ x: 760, z: 492, rot: Math.PI / 2 }, { x: 1470, z: 24, rot: 0 }, { x: 488, z: -100, rot: 0 });
+  site('dock', '五号码头', 760, 468, 0); site('marina', '湾滨游艇码头', 1090, 70, Math.PI / 2); site('airport', '浮岛机场', 1030, 588, 0); site('heliport', '金喙塔停机坪', 1010, -119, 0, {});
+  for (let i = 0; i < 6; i++) { moorings.push({ x: 1104, z: 22 + i * 16, rot: Math.PI / 2 }); } moorings.push({ x: 760, z: 492, rot: Math.PI / 2 }, { x: 1470, z: 24, rot: 0 }, { x: 488, z: -100, rot: 0 }, ...[['gullwing', 984, 603, Math.PI, 2.5, 0xf4f1e8], ['gullwing', 1004, 604, Math.PI + .06, 2.5, 0xe9b44c], ['swiftjet', 1076, 600, Math.PI, 2.5, 0xf5f5f2], ['billduck', 1178, 604.3, Math.PI / 2, 0, 0xf6c12f], ['balloon', 1396, -88, .6, 2.2], ['balloon', 968, 578, 2, 2.5]].map(([type, x, z, rot, y, color]) => ({ type, x, z, rot, y, color, far: 700 })));
   // 甲板类：水平平台（栈桥、码头、游艇泊位）
-  const decks = [ { x: 1452, z: 0, hx: 58, hz: 5, y: 3.2, kind: 'wood', name: 'pier' }, { x: 1393.4, z: 0, hx: .6, hz: 5, y: 2.85, kind: 'step', name: 'step' }, { x: 1522, z: 0, hx: 18, hz: 20, y: 3.2, kind: 'wood', name: 'pierhead' }, { x: 1096, z: 62, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' }, { x: 1096, z: 94, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' }, { x: 1096, z: 30, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' } ];
+  const decks = [ { x: 1452, z: 0, hx: 58, hz: 5, y: 3.2, kind: 'wood', name: 'pier' }, { x: 1393.4, z: 0, hx: .6, hz: 5, y: 2.85, kind: 'step', name: 'step' }, { x: 1522, z: 0, hx: 18, hz: 20, y: 3.2, kind: 'wood', name: 'pierhead' }, { x: 1096, z: 62, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' }, { x: 1096, z: 94, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' }, { x: 1096, z: 30, hx: 8, hz: 1.4, y: 1.5, kind: 'wood', name: 'marina' },
+    { x: 900, z: 640, hx: 262, hz: 18, y: 2.5, kind: 'apt', name: 'runway' }, { x: 1057, z: 593, hx: 103, hz: 29.2, y: 2.5, kind: 'apt', name: 'apron' }, { x: 1030, z: 520.5, hx: 5, hz: 44, y: 2.5, kind: 'apt', name: 'causeway' }, { x: 1161.2, z: 600, hx: 1.4, hz: 1.6, y: 2, kind: 'apt', name: 'seastep' }, { x: 1173, z: 600, hx: 11, hz: 1.6, y: 1.5, kind: 'wood', name: 'seadock' } ];
   prop('wheel', 1526, 0, 0, 1, { y: 3.2 }); addCol(1526, 0, 2.2, 5, 0, 0, 12, 'prop'); for (let i = 0; i < 5; i++) { prop('stall', 1420 + i * 18, 3.4, Math.PI, 1, { y: 3.2, v: i + 5 }); }
   // 街灯、行道树、红绿灯、街道家具
   for (const e of edges) { const A = nodes[e.a], B = nodes[e.b], rx = -e.dz, rz = e.dx, br = e.kind === 'bridge'; const m = br ? 3 : 14, step = br ? 24 : e.half > 6 ? 26 : 30; if (e.name === '跨海大桥' && B.x < 300) continue;
@@ -135,7 +136,7 @@ export function createMap() {
       const cx = A.x + e.dx * mid - e.dz * s * (e.half + .1), cz = A.z + e.dz * mid + e.dx * s * (e.half + .1); addCol(cx, cz, .12, hl, e.yaw, Math.min(e.y0, e.y1) - .4, Math.max(e.y0, e.y1) + .85, 'rail'); } }
 
   // ───────── 查询 ─────────
-  function districtAt(x, z) { if (x < 330 && x > -330 && Math.abs(z) < 330) return 'island'; const d = landSD(x, z); if (d > 3) { if (x > 300 && x < 520 && Math.abs(z - 60) < 14) return 'bridge'; return x > 1080 && x < 1215 && Math.abs(z) < 460 ? 'bay' : 'sea'; } if (sdMansion(x, z) < 3) return 'mansion'; if (x > 1200) return 'beach'; if (x < 640 && z < -300) return z < -300 && x > 548 && z > -412 ? 'prison' : 'wetland'; return distOf(x, z); }
+  function districtAt(x, z) { if (z > 482 && z < 662 && deckAt(x, z) !== null) return 'airport'; if (x < 330 && x > -330 && Math.abs(z) < 330) return 'island'; const d = landSD(x, z); if (d > 3) { if (x > 300 && x < 520 && Math.abs(z - 60) < 14) return 'bridge'; return x > 1080 && x < 1215 && Math.abs(z) < 460 ? 'bay' : 'sea'; } if (sdMansion(x, z) < 3) return 'mansion'; if (x > 1200) return 'beach'; if (x < 640 && z < -300) return z < -300 && x > 548 && z > -412 ? 'prison' : 'wetland'; return distOf(x, z); }
   const GC = 24, cg = new Map(), ck = (i, j) => i * 4096 + j; // 碰撞格
   for (const c of colliders) { const ex = Math.abs(c.c) * c.hx + Math.abs(c.s) * c.hz, ez = Math.abs(c.s) * c.hx + Math.abs(c.c) * c.hz; for (let i = Math.floor((c.x - ex) / GC); i <= Math.floor((c.x + ex) / GC); i++) for (let j = Math.floor((c.z - ez) / GC); j <= Math.floor((c.z + ez) / GC); j++) { const k = ck(i + 100, j + 100); (cg.get(k) || cg.set(k, []).get(k)).push(c); } }
   const seen = new Uint32Array(colliders.length + 4096); let stamp = 0;
