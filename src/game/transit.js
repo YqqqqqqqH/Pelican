@@ -1,7 +1,7 @@
 // 交通总装：轻轨、机场、缆车、公交乘客、气球等。契约 createTransit(g) → {update,use,hint,save,load}
-import * as THREE from 'three'; import { createLine, posAt, nearS, LEN } from './transit_line.js'; import { createTrains } from './transit_train.js'; import { createAirport } from './transit_airport.js';
+import * as THREE from 'three'; import { createLine, posAt, nearS, LEN } from './transit_line.js'; import { createTrains } from './transit_train.js'; import { createAirport } from './transit_airport.js'; import { createRides } from './transit_rides.js';
 export function createTransit(g) {
-  const t0 = performance.now(), p = g.player, line = createLine(g); g.scene.add(line.group); g.city.setLights([...(g.ground.lights || []), ...(g.buildings.neon || []), ...line.lights]);
+  const t0 = performance.now(), p = g.player, line = createLine(g); g.scene.add(line.group);
   const tell = (t, dur) => g.ui?.hint ? g.ui.hint(t, dur) : g.emit('hint', { t }); const rail = createTrains(g, line, tell);
   // 站台时刻屏：只给最近的一站画，一秒一次
   let sT = 0; function screen(dt) { if ((sT -= dt) > 0) return; sT = 1; let S = null, bd = 75; for (const s of line.stations) { const d = Math.hypot(s.x - g.camera.position.x, s.z - g.camera.position.z); if (d < bd) { bd = d; S = s; } } if (!S) return; const c = line.screen.cv.getContext('2d'), F = '"Microsoft YaHei","PingFang SC",sans-serif'; c.fillStyle = '#07090b'; c.fillRect(0, 0, 512, 192); c.textBaseline = 'middle'; const h = g.hour | 0, m = ((g.hour % 1) * 60) | 0; c.fillStyle = '#ffb02a'; c.font = `800 30px ${F}`; c.textAlign = 'left'; c.fillText(S.name, 16, 24); c.textAlign = 'right'; c.fillText(String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'), 496, 24); c.fillStyle = '#3a2c10'; c.fillRect(12, 44, 488, 2); rail.eta(S, 3).forEach((e, i) => { const y = 72 + i * 38; c.font = `700 28px ${F}`; c.textAlign = 'left'; c.fillStyle = i ? '#c98a20' : '#ffd27a'; c.fillText(['一', '二', '三'][e.T.id] + '号车　环线', 16, y); c.textAlign = 'right'; c.fillText(e.t < 4 ? '进站' : e.t < 60 ? Math.ceil(e.t / 5) * 5 + ' 秒' : (e.t / 60).toFixed(1) + ' 分', 496, y); }); c.font = `600 19px ${F}`; c.fillStyle = '#7a8a90'; c.textAlign = 'center'; c.fillText('本站不设厕所。海在外面。', 256, 178); line.screen.tex.needsUpdate = true; }
@@ -12,5 +12,5 @@ export function createTransit(g) {
     update(dt) { rail.update(dt); lifts(dt); screen(dt); for (const q of parts) q.update?.(dt); line.update(dt, g.camera.position); },
     use() { if (rail.act(false)) return true; for (const q of parts) if (q.use?.()) return true; return false; }, hint() { const h = rail.act(true); if (h) return h; for (const q of parts) { const t = q.hint?.(); if (t) return t; } return null; },
     save: () => Object.fromEntries(parts.filter(q => q.save).map(q => [q.name, q.save()])), load(s) { if (s) for (const q of parts) q.load?.(s[q.name]); } };
-  g.transit = api; api.airport = createAirport(g, tell); parts.push(api.airport); api.ms = Math.round(performance.now() - t0); return api;
+  g.transit = api; api.airport = createAirport(g, tell); parts.push(api.airport); api.rides = createRides(g, line, tell); parts.push(api.rides); g.city.setLights([...(g.ground.lights || []), ...(g.buildings.neon || []), ...line.lights]); api.ms = Math.round(performance.now() - t0); return api;
 }

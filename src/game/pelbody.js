@@ -15,7 +15,7 @@ export function createPelBody({ quality = 2, palette = null } = {}) {
       // 其它姿态
       if (w.fly > .001) { F.set(side * .062, .735 - .02 * Math.sin(t * 3 + k), -.40); F.y += (a.flare || 0) * -.22; F.z += (a.flare || 0) * .50; fp.lerp(F, w.fly); s.footRot[k] = lerp(s.footRot[k], 1.9 - (a.flare || 0) * 1.7, w.fly); }
       if (w.swim > .001) { const pp = t * (3 + v * 2.2) + k * Math.PI; F.set(side * .10, .40 + .05 * Math.cos(pp), .02 + .17 * Math.sin(pp)); fp.lerp(F, w.swim); s.footRot[k] = lerp(s.footRot[k], .5 + .6 * Math.cos(pp + .8), w.swim); }
-      if (w.sit > .001) { F.set(side * .11, .50, .50); fp.lerp(F, w.sit); s.footRot[k] = lerp(s.footRot[k], -.55, w.sit); }
+      if (w.sit > .001) { const r = a.ride; r ? F.set(side * r.fx, r.fy, r.fz) : F.set(side * .11, .50, .50); fp.lerp(F, w.sit); s.footRot[k] = lerp(s.footRot[k], -.55, w.sit); }
       if (w.tumble > .001) { F.set(side * .15, .42 + .08 * Math.sin(t * 17 + k * 2), .10 + .20 * Math.sin(t * 13 + k * 3)); fp.lerp(F, w.tumble); } }
     const two = Math.sin(ph * 2), one = Math.sin(ph); bob = amp * g;
     s.foot = 1 - w.bike; s.fold = clamp((1 - w.bike) * (1 - w.sit), 0, 1); s.droop = w.swim * .1 + (a.scared || 0) * .3;
@@ -24,7 +24,7 @@ export function createPelBody({ quality = 2, palette = null } = {}) {
     // 头：走路时"点头"——在支撑相锁住世界位置，再向前弹出
     const pk = ((ph / Math.PI) % 1 + 1) % 1, thrust = pk < .3 ? smooth(0, .3, pk) : 1 - (pk - .3) / .7; s.headOff.set((a.turn || 0) * .05, g * (-.015 * run) + .008 * Math.sin(t * 1.7) * idle - w.swim * .02, g * (amp * (1 - run) * (thrust - .5) * .11 + run * .15) - w.sit * .03 + (a.attack || 0) * .30);
     if (a.attack) s.headOff.y -= a.attack * .16; if (a.suck) { s.headOff.z += .10; s.headOff.y -= .07; }
-    s.gripOff.set(-.075 * w.sit, -.10 * w.sit, -.06 * w.sit);
+    s.gripOff.set(-.075 * w.sit, -.10 * w.sit, -.06 * w.sit); if (a.ride && w.sit > .01) { const r = a.ride; s.gripOff.set(r.gx, r.gy, r.gz).multiplyScalar(w.sit); s.bodyPitch += r.p * w.sit; }
     s.flight = w.fly; s.spread = Math.max(a.spread ?? 0, 0) * (1 - w.sit); s.flapAmp = a.flap || 0; s.flapPhase = a.flapPhase || 0; s.load = a.load ?? w.fly * .45; s.tailFan = Math.max(w.fly * .5, a.flare || 0, a.spread || 0); s.speed = Math.min(v, 22); s.crouch = w.sit * .15 + (a.crouch || 0) * .5; s.stand = 0;
     s.headYaw = a.headYaw || 0; s.headPitch = (a.headPitch || 0) + (a.attack || 0) * .35 + w.fly * .06; s.headRoll = 0; s.jaw = Math.max(a.jaw || 0, a.suck || 0); s.fill = a.fill || 0; s.fishKick = a.kick || 0; s.wet = a.wet || 0; s.scoop = a.scoop || 0; s.squint = a.suck ? .5 : 0; s.steer = a.steer || 0; s.sway = 0;
     if (a.bikeState && w.bike > .01) { const b = a.bikeState; for (const k of ['crankAngle', 'steer', 'crouch', 'sway', 'stand', 'side']) if (b[k] !== undefined) s[k] = b[k]; s.lift = b.lift || 0; s.spread = b.spread || 0; s.flapAmp = b.flapAmp || 0; s.flapPhase = b.flapPhase || 0; s.flight = b.flight || 0; s.load = b.load || 0; s.scoop = b.scoop || 0; }

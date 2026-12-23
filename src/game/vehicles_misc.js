@@ -1,5 +1,5 @@
 // 踏板车、船、直升机。船的原点在水线（y=0 即海面），直升机原点在滑橇底，踏板车原点在两轮接地点中间
-import { RAIL } from './vehicles_rail.js'; import { AIR } from './vehicles_air.js'; import { Kit, wheel, seat, steer, sp, mix, cl, sst, PI, A, PT, lin } from './vehicles_kit.js'; import { lightbar } from './vehicles_cars.js';
+import { RAIL } from './vehicles_rail.js'; import { AIR } from './vehicles_air.js'; import { BIKES } from './vehicles_bikes.js'; import { Kit, wheel, seat, steer, sp, mix, cl, sst, PI, A, PT, lin } from './vehicles_kit.js'; import { lightbar } from './vehicles_cars.js';
 const pw = Math.pow, ab = Math.abs, arc = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n)), S2 = (x, y, z) => [{ x, y, z }, { x: -x, y, z }];
 // 椭方环截面放样：L=[z,yc,半宽,半高下,半高上?]
 const se = (a, n) => { const c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * pw(ab(c), 2 / n), Math.sign(s) * pw(ab(s), 2 / n)]; };
@@ -79,5 +79,5 @@ export const MISC = {
   policeboat: { cols: [0x10181f], c2: 0xe8eaea, stT: -.5, prop: [.42, -.19, -4.226], fn: policeboat, spec: SPX({ name: '鹅掌艇', class: 'boat', size: [2.7, 2.4, 7.7], draft: .5, mass: 2100, wheelbase: 5, track: 2, wheelR: 0, topSpeed: 27, accel: 7.5, grip: .8, drag: .5, seats: [{ x: .3, y: .84, z: -.36 }, { x: -.3, y: .84, z: -.36 }, { x: .3, y: .84, z: -1.35 }, { x: -.3, y: .84, z: -1.35 }], wheel: { x: .28, y: 1.1, z: .2 }, exhaust: [{ x: .42, y: -.2, z: -4.2 }, { x: -.42, y: -.2, z: -4.2 }], headlights: [{ x: .55, y: 2.34, z: 1.05 }, { x: -.55, y: 2.34, z: 1.05 }], siren: true, price: 0 }) },
   heli: { cols: [0xd8482c, 0x1f5f8a, 0xe9e4d6], c2: 0xf6f0e2, flake: .1, rotor: [0, 2.88, -.1], tailR: [.22, 2.12, -5.0], fn: heli, spec: SPX({ name: '红隼直升机', class: 'heli', size: [1.95, 3.05, 7.6], rotorR: 4.6, mass: 1500, wheelbase: 2.6, track: 1.68, wheelR: 0, topSpeed: 58, accel: 6, grip: 1, drag: .4, seats: [{ x: .38, y: .86, z: .42 }, { x: -.38, y: .86, z: .42 }, { x: .38, y: .86, z: -.5 }, { x: -.38, y: .86, z: -.5 }], wheel: { x: .38, y: 1.08, z: .86 }, exhaust: [{ x: .27, y: 2.3, z: -1.65 }, { x: -.27, y: 2.3, z: -1.65 }], headlights: [{ x: .2, y: .56, z: 1.8 }, { x: -.2, y: .56, z: 1.8 }], open: false, price: 58000 }) } };
 MISC.policeheli = { ...MISC.heli, cols: [0x10161d], c2: 0xeef0f0, fn: (K, G, W, l) => heli(K, G, W, l, true), spec: { ...MISC.heli.spec, name: '雁鹅空勤', topSpeed: 60, siren: true, price: 0, spot: { x: 0, y: .4, z: 1.45 } } };
-Object.assign(MISC, RAIL, AIR);
+Object.assign(MISC, RAIL, AIR, BIKES);
 export function buildMisc(t, lod) { const K = new Kit(lod), G = lod ? K : new Kit(0), W = lod ? K : new Kit(0); MISC[t].fn(K, G, W, lod); return { K, G, W }; }

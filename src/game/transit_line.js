@@ -93,5 +93,5 @@ export function createLine(g) {
   const LOD = [.6, .85, 1][g.quality]; let lt = 0; const sph = new THREE.Vector3();
   function update(dt, cam) { if ((lt -= dt) <= 0) { lt = .2; for (const m of group.children) { const v = m.userData.vis; if (v === undefined) continue; const b = m.geometry.boundingSphere; m.visible = v > 1e8 || sph.copy(b.center).distanceTo(cam) - b.radius < v * LOD; } cab.visible = lifts.some(l => Math.hypot(l.x - cam.x, l.z - cam.z) < 120); } }
   function moveLift(i) { const l = lifts[i]; cab.setMatrixAt(i, M4.makeRotationY(l.S.yaw).setPosition(l.x, l.y, l.z)); cab.instanceMatrix.needsUpdate = true; }
-  return { group, stations, lights, glow, lifts, moveLift, piers, update, loc, screen: { cv: dcv, tex: dTex }, col, R, mGlass, tris: () => group.children.reduce((n, m) => n + (m.geometry?.index?.count || 0) / 3, 0) };
+  return { group, stations, lights, glow, lifts, moveLift, piers, update, loc, screen: { cv: dcv, tex: dTex }, signMat, col, R, mGlass, tris: () => group.children.reduce((n, m) => n + (m.geometry?.index?.count || 0) / 3, 0) };
 }
