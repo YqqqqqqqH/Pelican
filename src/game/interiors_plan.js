@@ -62,7 +62,7 @@ export const RT = {
   restaurant: ['餐厅', 'carpet', 'panel', 'chand', 'g:dining,2.4,2.2,8 w:bar w:piano c:plant*2 h:painting*3', 'keeper@bar cust*4@dining'],
   bar: ['酒吧', 'plank', 'brick', 'pend', 'b:bar g:stool,.8,9,4 w:booth*3 w:arcade*2 m:cafetable w:piano?.6 h:poster*2 h:painting*2', 'keeper=parrot@bar cust*4@booth'],
   club: ['舞厅', 'dance', 'dark', 'club', 'b:dj w:booth*5 w:bar w:arcade*2 w:cafetable*3 c:plant*3 h:poster*3', 'dj=crow@dj dancer*6 keeper@bar'],
-  flathall: ['门厅', 'terr', 'paint', 'pend', 'w:elevator w:lockers w:bench c:plant*3 h:painting*2 h:poster h:clock', 'cust?.7'],
+  flathall: ['门厅', 'terr', 'paint', 'pend', 'w:elevator r:rug w:lockers*2 w:bench*2 w:cafetable w:dresser?.6 w:bookshelf?.5 w:bin c:plant*4 e:plant*2 h:painting*2 h:poster h:clock', 'cust?.7'],
   cellblock: ['监区', 'conc', 'paint2', 'tube', 'w:reception w:elevator g:readtable,3.8,3.4,6 w:bench*4 h:poster*3 w:lockers*3 w:washer*2 w:cratepile w:piano?.4 h:clock w:bin', 'cop*2 inmate*2'],
   mess: ['食堂', 'conc', 'paint2', 'tube', 'b:noodlebar g:readtable,3,2.3,6 w:bin w:elevator', 'keeper=penguin@noodlebar inmate*4@readtable cop'],
   guardroom: ['看守室', 'tile', 'paint', 'tube', 'w:desk w:lockers w:sofa w:cooler w:console h:clock', 'cop@desk'],

@@ -8,7 +8,7 @@ export function createPost(renderer, camera) {
   const main = rt({ depthBuffer: true, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);
   const ao = rt({ format: THREE.RedFormat, type: THREE.UnsignedByteType }), a = rt(), b = rt(), N = 6, down = [], upR = []; for (let i = 0; i < N; i++) { down.push(rt()); upR.push(rt()); }
   const shared = { tD: { value: main.depthTexture }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uNear: { value: .1 }, uFar: { value: 1 }, uRes: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2() },
-    uRiderInv: { value: new THREE.Matrix4() }, uRiderDelta: { value: new THREE.Matrix4() }, uFrame: { value: 0 }, uOwn: { value: new THREE.Vector4(0, .82, .4, 3.4) } };
+    uRiderInv: { value: new THREE.Matrix4() }, uRiderDelta: { value: new THREE.Matrix4() }, uFrame: { value: 0 }, uAOk: { value: 1 }, uOwn: { value: new THREE.Vector4(0, .82, .4, 3.4) } };
   const COMMON = `varying vec2 vUv; uniform sampler2D tD; uniform mat4 uInvVP, uPrevVP, uRiderInv, uRiderDelta; uniform vec4 uOwn; uniform float uNear, uFar, uFrame; uniform vec2 uRes, uProj;
     float linZ(vec2 u){ float d = texture2D(tD, u).x; return uNear * uFar / (uFar - d * (uFar - uNear)); }
     float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }`;
@@ -19,13 +19,13 @@ export function createPost(renderer, camera) {
       bool xl = vUv.x - e.x < 0., xr = vUv.x + e.x > 1., yb = vUv.y - e.y < 0., yt = vUv.y + e.y > 1.; vec3 dx = xl || !xr && abs(r.z - p.z) < abs(l.z - p.z) ? r - p : p - l, dy = yb || !yt && abs(t.z - p.z) < abs(d.z - p.z) ? t - p : p - d; vec3 n = normalize(cross(dx, dy)); if (n.z > 0.) n = -n;
       float occ = 0., rad = .30, a0 = ign(gl_FragCoord.xy + uFrame * 0.) * 6.283; for (int i = 0; i < 14; i++) { float f = (float(i) + .5) / 14., an = a0 + float(i) * 2.39996; vec2 o = vec2(cos(an), sin(an)) * f * rad / (uProj * 2. * p.z); vec2 su = vUv + o; if (su.x < 0. || su.y < 0. || su.x > 1. || su.y > 1.) continue; vec3 s = vp(su) - p; float d2 = dot(s, s); occ += max(dot(n, s) - .008 - .0015 * p.z, 0.) / (d2 + .004) * smoothstep(rad * rad * 2.2, 0., d2) * .06; }
       float k = 1. - clamp(occ * 1.35, 0., .82); gl_FragColor = vec4(mix(k, 1., smoothstep(22., 45., p.z))); }`, { ...shared });
-  const mMB = M(COMMON + `uniform sampler2D tC, tA; uniform float uShutter;
+  const mMB = M(COMMON + `uniform sampler2D tC, tA; uniform float uShutter, uAOk;
     void main(){ float d = texture2D(tD, vUv).x; float z = linZ(vUv); vec4 w = uInvVP * vec4(vec3(vUv, d) * 2. - 1., 1.); w /= w.w;
       vec4 lr = uRiderInv * w; vec3 q = (lr.xyz - uOwn.xyz); bool own = dot(q, q) < uOwn.w && lr.y > .012; vec4 pw = own ? uRiderDelta * w : w; vec4 pc = uPrevVP * pw; vec2 v = (vUv - (pc.xy / pc.w * .5 + .5)) * uShutter; float L = length(v * uRes); v *= min(1., 42. / max(L, 1e-3));
       vec3 c = texture2D(tC, vUv).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.); float n = 1.; L = min(L, 42.);
       if (L > 1.2) { float j = ign(gl_FragCoord.xy) - .5; for (int i = 0; i < 11; i++) { float f = (float(i) + .5 + j) / 11. - .5; vec2 u = vUv + v * f; float zz = linZ(u); vec4 ww = uInvVP * vec4(vec3(u, texture2D(tD, u).x) * 2. - 1., 1.); ww /= ww.w; vec4 l2 = uRiderInv * ww; vec3 q2 = l2.xyz - uOwn.xyz; bool o2 = dot(q2, q2) < uOwn.w && l2.y > .012; float k = o2 == own ? 1. : 0.; c += min(texture2D(tC, u).rgb, vec3(60.)) * k; n += k; } }
       c /= n; vec2 e = 1. / uRes; float s = 0., wt = 0.; for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec2 u = vUv + (vec2(x, y) + .5) * e * 2.; float k = 1. / (.02 * z + abs(linZ(u) - z)); s += texture2D(tA, u).x * k; wt += k; }
-      gl_FragColor = vec4(c * (s / wt), 1.); }`, { ...shared, tC: { value: main.texture }, tA: { value: ao.texture }, uShutter: { value: .5 } });
+      gl_FragColor = vec4(c * mix(1., s / wt, uAOk), 1.); }`, { ...shared, tC: { value: main.texture }, tA: { value: ao.texture }, uShutter: { value: .5 } });
   const mDOF = M(COMMON + `uniform sampler2D tC; uniform float uFocus, uAper; float coc(float z){ return clamp(uAper * (z - uFocus) / z, -1., 1.) * uRes.y * .016; }
     void main(){ float z = linZ(vUv), c0 = coc(z); vec3 c = texture2D(tC, vUv).rgb; float n = 1.; float R = uRes.y * .016 * min(1., uAper * 1.2); float a0 = ign(gl_FragCoord.xy) * 6.283;
       if (R > .8) for (int i = 0; i < 60; i++) { float r = sqrt((float(i) + .5) / 60.) * R, an = a0 + float(i) * 2.39996; vec2 u = vUv + vec2(cos(an), sin(an)) * r / uRes; float zz = linZ(u), cc = coc(zz); float lim = zz > z ? min(abs(cc), abs(c0) * 1.6) : abs(cc); float k = smoothstep(r - 1., r + 1., lim); vec3 q = min(texture2D(tC, u).rgb, vec3(12.)); c += q * k; n += k; }
