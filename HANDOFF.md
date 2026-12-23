@@ -63,9 +63,11 @@
 - `nest.js`（巢、苇丛、蛋壳内部、影子、小猎物）、`pelnpc.js`（真鹈鹕模样的配角）、`chapters.js`（e0 壳 / e1 张嘴 / e2 影子 / e3 说明书 / e4 海峡，接回原主线 m1）
 - 标题页「新游戏」可选：从一枚蛋开始 / 直接做成鸟
 
-**进行中**
-- 后台工作流 4 位作者：室内 `interiors*.js`、交通 `transit*.js` 等、人类与机器人 `people*.js society.js`、野生动物与危机 `fauna*.js crisis.js`。中断时未提交的半成品就在工作目录里，先 `git status` 看，再照契约补完
-- `chapters2.js`：成年后的四章（识字、阿妈的编号、巢书、机羽与台风结局）
+**四个模块已完成并整合**：室内（363 栋可进、18 件委托）、交通（环湾轻轨、浮岛机场、三种飞机、热气球、新摩托、缆车）、人类与机器人（12 种人、8 种机器人、13 位有名居民）、野生动物与危机（13 种动物、11 种危机）。接口见 `docs/notes/{interiors,transit,people,society,fauna}.md`。
+**故事 e0–e8 已写完**：`chapters.js`（幼年）、`chapters2.js`（成年）。自动游玩：`node dev/autoplay.mjs e5 [检查点]`。
+**整合后已跑**：regress 14 项全过；mtest a/b/c（m3–m8）全过；perf q2 六场景 5.4–9.1 ms；phystest 正常。
 
-**之后**：整合 → 独立评审 → regress/mtest/races/perf/phystest → 重建两件作品 → 更新《喙湾》网页 → 推送。
-**测试小贴士**：`PIN=1 node dev/smoke.mjs …` 会让别人的模块取最近一次提交的版本，避免被写到一半的文件拖垮；整合后不要再用。
+**进行中（2026-12-23）**：三位独立评审边试玩边修（代号 rvA 开场与成长 / rvB 自由城市 / rvC 稳定与兼容）。中断后先 `git log`、`git status` 看他们存到哪。
+
+**之后**：读评审报告并处理遗留 → 复跑回归 → `node dev/buildgame.mjs` + `node dev/finalgame.mjs` → 更新《喙湾》网页（见上文 slug，先 get_artifact 取当前版本号）→ 推送。
+**从没验证过**：真人从头到尾试玩、声音的听感、手机真机、手柄、claude.ai 页面里的指针锁定与截图下载。
