@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>fauna</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+// 野生动物近景台：S.show('cat', {gait, speed, d, a, h, t}) 单只；S.all() 全体
+import * as THREE from 'three'; import { createStage } from './stage.js'; import { atmosphere } from '../src/common.js'; import { createBodies, SIZE } from '../src/game/fauna_body.js';
+const S = window.S = await createStage({}); const m = atmosphere(new THREE.MeshStandardMaterial({ color: 0x8a8578, roughness: .9 }), null, 'tpl');
+const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), m); g.position.set(900, 2.2, 0); g.receiveShadow = true; S.scene.add(g);
+const T0 = performance.now(), B = S.B = createBodies({ scene: S.scene, quality: 2 }); S.buildMs = Math.round(performance.now() - T0); S.onFrame = (dt, cam) => B.update(dt, cam); let cur = [];
+const FLY = { eagle: 1.2, shark: 1, dolphin: 1, manatee: 1 };
+S.show = (k, o = {}) => { for (const b of cur) B.remove(b); const b = B.spawn(k, 900, 2.2 + (FLY[k] || 0), 0, { tint: o.tint, stripe: o.stripe ?? 1, scale: o.scale, wet: o.wet }); cur = [b]; b.gait = o.gait || 'idle'; b.speed = o.speed || 0; Object.assign(b, o.set || {}); const r = SIZE[k] * (o.scale || 1) * (o.d ?? 2.1), a = o.a ?? .8, cy = b.y + SIZE[k] * (o.h ?? .16) * (FLY[k] ? 0 : 1); S.sky.setExtent(Math.max(3, r)); S.look(900 + Math.sin(a) * r, cy + r * (o.el ?? .25), Math.cos(a) * r, 900 + (o.tx || 0), cy, o.tz || 0, 40); S.run(o.t ?? .8); return { ms: S.buildMs, tri: B.tri[k] }; };
+window.__ready = true;
+</script></body></html>
