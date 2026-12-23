@@ -6,6 +6,7 @@
 - V：`group, body(侧倾俯仰子组，驾驶员挂这里), type, spec, update(state,dt), setLod(0|1|2), setColor(hex), dispose()`（dispose 回收到池，下次 make 复用）。
 - state 除契约字段外还认：`ind`（转向灯 1左 -1右 2双闪）、`air`（离地 0..1，淡出地面影；不给则按竖直速度猜）。lights 缺省 = 夜里自动开。
 - SPEC 额外字段：open、wheels[{x,y,z,r,w}]、siren、colors、grips/pedals（踏板车）、draft（船吃水）、rotorR、spot（警用直升机探照灯）。
+- 新增车型见 `vehicles_air.js`（class plane/balloon）与 `vehicles_bikes.js`（class bike；jetski 为 boat），操作与物理见 transit.md。飞机 state 认 `ha`（Float32Array 6：副翼左右、升降、方向、襟翼、起落架收起）；LOD：飞机远距 900 m 才消失，其余同车。
 ## 进度
 - [x] 粗版：22 种全部可用
 - [x] 打磨：城市倒影（漆面/玻璃按反射方向补楼影、夜窗、霓虹；仅 uCityOn=1）、地面接触影+车灯光斑+刹车红光+警灯光斑（一张贴地四边形）、损坏（凹陷+焦黑+划痕+玻璃裂纹）、LOD1、低画质去清漆。
