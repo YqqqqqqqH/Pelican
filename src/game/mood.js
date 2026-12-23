@@ -76,8 +76,8 @@ export function createMood(g) {
   m.update = dt => {
     const over = g.weather.over, st = smooth(.93, .99, over), deck = smooth(.6, .9, over); m.expo = lerp(over * .25, -.06 - .16 * st, deck); ou.uOvc.value = deck; sky.uniforms.uDeckFlash.value = g.weather.flash * 1.1;
     for (const v of g.vehicles) if (v.st && v.spec.class === 'bike') v.st.ridden = v.isPlayer || v.driver || v.ai ? 1 : 0;
-    const c = camera.position, sea = c.y < 3 ? W.sea(c.x, c.z) : 0, wet = c.y < 3 && (sea < 1 || W.base(c.x, c.z) < sea - .3), u = wet && c.y < sea + (m.under ? .05 : -.05);
-    if (wet && Math.abs(c.y - sea) < .24) { c.y = sea + (u ? -.24 : .24); camera.updateMatrixWorld(); } // 近裁剪面会切开水面：镜头直接跳过贴水的一段 m.under = u; g.underwater = u;
+    const c = camera.position, sea = c.y < 3 ? W.sea(c.x, c.z) : 0, wet = c.y < 3 && (sea < 1 && W.base(c.x, c.z) < sea + .05 || W.base(c.x, c.z) < sea - .3), u = wet && c.y < sea + (m.under ? .05 : -.05);
+    if (wet && Math.abs(c.y - sea) < .24) { c.y = sea + (u ? -.24 : .24); camera.updateMatrixWorld(); } m.under = u; g.underwater = u; // 近裁剪面会切开水面：镜头直接跳过贴水的一段
     const on = u || warm > 0; if (warm > 0) warm--; grp.visible = on && sea < 1; post.hook = on ? water : null; post.shafts = u ? 0 : 1; ou.uUnder.value = u ? 1 : 0; if (shore) shore.visible = !u;
     for (let i = 0; i < NB; i++) { const b = bub[i], o = i * 4; if (b.t > 0) { b.t -= dt; b.y += (.35 + b.r * 14) * dt; b.x += Math.sin(b.ph + b.t * 7) * .22 * dt; b.z += Math.cos(b.ph + b.t * 6) * .22 * dt; if (b.y > sea - .04) b.t = 0; } bp[o] = b.x || 0; bp[o + 1] = b.y || 0; bp[o + 2] = b.z || 0; bp[o + 3] = b.t > 0 ? b.r : 0; }
     if (!on) return; ba.needsUpdate = true; const p = g.player;

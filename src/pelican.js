@@ -82,7 +82,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
   const fdata = new Float32Array(NF * 4 * 4), ftex = new THREE.DataTexture(fdata, 4, NF, THREE.RGBAFormat, THREE.FloatType);
   ftex.minFilter = ftex.magFilter = THREE.NearestFilter; ftex.needsUpdate = true;
   const FR = []; for (let i = 0; i < NF; i++) FR.push({ o: V(), x: V(1), y: V(0, 1), z: V(0, 0, 1) });
-  const UP = { uFrames: { value: ftex }, uAir: { value: 0 }, uPhase: { value: 0 }, uWet: { value: 0 } };
+  const UP = { uFrames: { value: ftex }, uAir: { value: 0 }, uPhase: { value: 0 }, uWet: { value: 0 }, uYoung: { value: 0 } }; let yg = 0; // yg：1=雏鸟（绒毛、短嘴、小翅膀、大头），0=成鸟
   const local = (f, x, y, z, out) => { const q = FR[f]; return out.set(q.o.x + q.x.x * x + q.y.x * y + q.z.x * z, q.o.y + q.x.y * x + q.y.y * y + q.z.y * z, q.o.z + q.x.z * x + q.y.z * y + q.z.z * z); };
   const dirOf = (f, x, y, z, out) => { const q = FR[f]; return out.set(q.x.x * x + q.y.x * y + q.z.x * z, q.x.y * x + q.y.y * y + q.z.y * z, q.x.z * x + q.y.z * y + q.z.z * z); };
 
@@ -113,10 +113,10 @@ export function createPelican({ quality = 2, palette = null } = {}) {
   const skinGeo = new THREE.BufferGeometry();
   skinGeo.setAttribute('position', new THREE.Float32BufferAttribute(sk.p, 3)); skinGeo.setAttribute('normal', new THREE.Float32BufferAttribute(sk.n, 3));
   skinGeo.setAttribute('aFrame', new THREE.Float32BufferAttribute(sk.f, 1)); skinGeo.setAttribute('color', new THREE.Float32BufferAttribute(sk.c, 3)); skinGeo.setIndex(sk.i);
-  const FRAME_V = s => { s.uniforms.uFrames = UP.uFrames; s.uniforms.uAir = UP.uAir; s.uniforms.uPhase = UP.uPhase;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uAir, uPhase;\n' + GLSL_FRAME)
+  const FRAME_V = s => { s.uniforms.uFrames = UP.uFrames; s.uniforms.uAir = UP.uAir; s.uniforms.uPhase = UP.uPhase; s.uniforms.uYoung = UP.uYoung;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uAir, uPhase, uYoung;\n' + GLSL_FRAME)
       .replace('#include <beginnormal_vertex>', 'vec3 fo; mat3 fm; frameAt(aFrame, fo, fm); vec3 objectNormal = fm * normal;')
-      .replace('#include <begin_vertex>', '#ifndef USE_BEGINNORMAL_DONE\n#endif\nvec3 transformed = fo + fm * position;'); };
+      .replace('#include <begin_vertex>', '#ifndef USE_BEGINNORMAL_DONE\n#endif\nvec3 transformed = fo + fm * (position * vec3(1. + .16 * uYoung, 1. + .16 * uYoung, 1.));'); };
   const skinMat = atmosphere(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), s => { FRAME_V(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
     s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= .4; reflectedLight.indirectDiffuse *= .8;').replace('#include <normal_fragment_maps>', `{ vec3 sp = vAtmosPos * 900.; float w = vnoise(sp.xy + sp.z) - .5; normal = normalize(normal + w * .14 * vec3(1.,-1.,0.)); }`); }, 'pskin');
   const depthOf = extra => { const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uFrames = UP.uFrames; s.uniforms.uAir = UP.uAir; s.uniforms.uPhase = UP.uPhase; extra(s); }; m.customProgramCacheKey = () => extra.toString(); return m; };
@@ -172,16 +172,16 @@ export function createPelican({ quality = 2, palette = null } = {}) {
   const plGeo = new THREE.BufferGeometry();
   plGeo.setAttribute('position', new THREE.Float32BufferAttribute(pl.p, 3)); plGeo.setAttribute('normal', new THREE.Float32BufferAttribute(pl.n, 3)); plGeo.setAttribute('fuv', new THREE.Float32BufferAttribute(pl.uv, 2));
   plGeo.setAttribute('aFrame', new THREE.Float32BufferAttribute(pl.f, 1)); plGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(pl.d, 2)); plGeo.setAttribute('color', new THREE.Float32BufferAttribute(pl.c, 3)); plGeo.setIndex(pl.i);
-  const PLUME_POS = `vec3 transformed = fo + fm * position; { float a2 = fuv.y * fuv.y, ph = aSeed.x * 6.28;
+  const PLUME_POS = `vec3 transformed = fo + fm * (position * vec3(1. + .16 * uYoung, 1. + .16 * uYoung, 1.)); transformed += (objN * (.35 + .65 * fract(aSeed.x * 7.3)) + (vec3(fract(aSeed.x * 31.), fract(aSeed.x * 57.), fract(aSeed.x * 91.)) - .5) * .9) * fuv.y * uYoung * min(aSeed.y, .5) * .085; { float a2 = fuv.y * fuv.y, ph = aSeed.x * 6.28;
       float g = sin(uPhase * (1.6 + aSeed.x) + ph + fo.z * 9.) * .5 + sin(uPhase * 2.9 + ph * 2.3) * .3;
       transformed += objN * a2 * aSeed.y * (.0011 + .0052 * uAir) * (g + .55 * uAir); }`;
   const plMat = atmosphere(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, side: THREE.DoubleSide, alphaToCoverage: true, alphaTest: .5 }), s => {
-    s.uniforms.uFrames = UP.uFrames; s.uniforms.uAir = UP.uAir; s.uniforms.uPhase = UP.uPhase; s.uniforms.uWet = UP.uWet;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uAir, uPhase; attribute vec2 fuv, aSeed; varying vec2 vF; varying float vSeed;\n' + GLSL_FRAME)
+    s.uniforms.uFrames = UP.uFrames; s.uniforms.uAir = UP.uAir; s.uniforms.uPhase = UP.uPhase; s.uniforms.uWet = UP.uWet; s.uniforms.uYoung = UP.uYoung;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uAir, uPhase, uYoung; attribute vec2 fuv, aSeed; varying vec2 vF; varying float vSeed;\n' + GLSL_FRAME)
       .replace('#include <beginnormal_vertex>', 'vec3 fo; mat3 fm; frameAt(aFrame, fo, fm); vec3 objN = fm * normal; vec3 objectNormal = objN; vF = fuv; vSeed = aSeed.x;')
       .replace('#include <begin_vertex>', PLUME_POS);
     translucent(s, .32, .42);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF; varying float vSeed; uniform float uWet;\n' + GLSL_FEATHER)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF; varying float vSeed; uniform float uWet, uYoung;\n' + GLSL_FEATHER)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
       .replace('#include <alphatest_fragment>', `vec4 ff = featherField(vF, vSeed, 0.);
         float fwA = fwidth(ff.x); diffuseColor.a = clamp(ff.x / max(fwA, 1e-4) + .5 + clamp(fwA * 2.2 - .35, 0., .6), 0., 1.);
@@ -191,7 +191,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
           if (diffuseColor.a < .5) discard;
         #endif
         float ao = mix(.74, 1., smoothstep(.0, .72, vF.y)) * mix(.90, 1., smoothstep(.0,.35,ff.w));
-        diffuseColor.rgb *= ao * (1. - .05 * ff.y) * mix(.93, 1.02, ff.z) * mix(1., .78, uWet);`)
+        diffuseColor.rgb *= ao * (1. - .05 * ff.y) * mix(.93, 1.02, ff.z) * mix(1., .78, uWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .455, .40) * mix(.62, 1.12, vF.y) * (.86 + .28 * vSeed) * mix(1., .72, uWet), uYoung * .88);`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(.7, 1., ao) * 1.4; reflectedLight.indirectSpecular *= .35; reflectedLight.directSpecular *= .6;'); }, 'plume');
   const plumage = new THREE.Mesh(plGeo, plMat); plumage.frustumCulled = false; plumage.receiveShadow = true; plumage.castShadow = false; group.add(plumage);
 
@@ -226,12 +226,12 @@ export function createPelican({ quality = 2, palette = null } = {}) {
   const WV = `vec3 transformed = position; { float z2 = fuv.y * fuv.y; float L = length(instanceMatrix[2].xyz);
       transformed.y += aBend * z2 - abs(fuv.x) * abs(fuv.x) * .055 * length(instanceMatrix[0].xyz) + aInfo.w * z2 * L * (.004 + .035 * uAir) * sin(uPhase * 3.1 + aInfo.x * 6.28 + fuv.x) * .5; }`;
   const wgMat = atmosphere(new THREE.MeshStandardMaterial({ roughness: .62, side: THREE.DoubleSide, alphaToCoverage: true, alphaTest: .5 }), s => {
-    s.uniforms.uAir = UP.uAir; s.uniforms.uPhase = UP.uPhase;
+    s.uniforms.uAir = UP.uAir; s.uniforms.uPhase = UP.uPhase; s.uniforms.uYoung = UP.uYoung;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uAir, uPhase; attribute vec2 fuv; attribute vec4 aInfo; attribute vec3 aTint; attribute float aBend; varying vec2 vF; varying vec4 vI; varying vec3 vT;')
       .replace('#include <beginnormal_vertex>', 'float iw = length(instanceMatrix[0].xyz), il = length(instanceMatrix[2].xyz); vec3 objectNormal = normalize(vec3(fuv.x * .22, 1., -2. * aBend * fuv.y / il)) * vec3(iw, 1., il); vF = vec2(fuv.x * -aInfo.z, fuv.y); vI = aInfo; vT = aTint;')
       .replace('#include <begin_vertex>', WV);
     translucent(s, .18, .85, '.16');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF; varying vec4 vI; varying vec3 vT;\n' + GLSL_FEATHER)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF; varying vec4 vI; varying vec3 vT; uniform float uYoung;\n' + GLSL_FEATHER)
       .replace('#include <alphatest_fragment>', `vec4 ff = featherField(vF, vI.x, vI.y);
         float fwA = fwidth(ff.x); diffuseColor.a = clamp(ff.x / max(fwA, 1e-4) + .5 + clamp(fwA * 2.2 - .35, 0., .6), 0., 1.);
         #ifdef ALPHA_TO_COVERAGE
@@ -239,7 +239,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
         #else
           if (diffuseColor.a < .5) discard;
         #endif
-        vec3 tint = vT; if (vI.w > .5 && vI.w < .9) tint = mix(tint, vec3(.17,.166,.162), smoothstep(-.1, -.95, vF.x) * .7);
+        vec3 tint = mix(vT, vec3(.44, .40, .35), uYoung * .9); if (uYoung < .5 && vI.w > .5 && vI.w < .9) tint = mix(tint, vec3(.17,.166,.162), smoothstep(-.1, -.95, vF.x) * .7);
         float ao = mix(.6, 1., smoothstep(0., .6, vF.y));
         diffuseColor.rgb = tint * ao * mix(.90, 1.06, ff.z); diffuseColor.rgb = mix(diffuseColor.rgb, vI.y > .5 ? mix(vec3(.16,.13,.11), vec3(.62,.58,.5), step(.5, vT.r)) : diffuseColor.rgb, ff.y * .75);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .55, vI.y * step(vT.r, .5)) + (ff.z - .5) * .12;')
@@ -249,8 +249,8 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF; varying vec4 vI;\n' + GLSL_FEATHER).replace('#include <alphatest_fragment>', 'if (featherField(vF, vI.x, vI.y).x < 0.) discard;'); });
   group.add(wings);
   // ───────────── 头：眼、上喙、下喙、喉囊 ─────────────
-  const HSC = 1.16, HS = V(HSC, HSC, HSC), head = new THREE.Group(); head.matrixAutoUpdate = false; group.add(head);
-  const BL = .44; // 喙长
+  let HSC = 1.16; const HS = V(1.16, 1.16, 1.16), head = new THREE.Group(); head.matrixAutoUpdate = false; group.add(head);
+  let BL = .44; // 喙长（随成长变）
   const horn = (hook) => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .38, clearcoat: .45, clearcoatRoughness: .32, side: THREE.DoubleSide });
   const hornHook = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + (vnoise(vBillUv * vec2(60., 14.)) - .5) * .25;')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -321,7 +321,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     const hg = new THREE.SphereGeometry(.0185, 16, 12), hn = hg.attributes.position.count, hc = new Float32Array(hn * 3); for (let i = 0; i < hn; i++) hc.set(LC, i * 3); hg.setAttribute('color', new THREE.BufferAttribute(hc, 3)); const hm = new THREE.Mesh(hg, legMat); hm.scale.set(.95, .85, 1.25); hm.position.set(0, .0135, -.030); hm.castShadow = hm.receiveShadow = true; hm.frustumCulled = false; f.add(hm); } // 跗跖末端的关节
 
   // ───────────── 求解 ─────────────
-  const st = { crankAngle: 0, steer: 0, speed: 0, spread: 0, flapPhase: 0, flapAmp: 0, crouch: 0, flight: 0, scoop: 0, headYaw: 0, headPitch: 0, headRoll: 0, jaw: 0, fill: 0, fishKick: 0, lift: 0, sway: 0, bodyRoll: 0, stand: 0, load: 0, wet: 0, tailFan: 0, side: 1,
+  const st = { crankAngle: 0, steer: 0, speed: 0, spread: 0, flapPhase: 0, flapAmp: 0, crouch: 0, flight: 0, scoop: 0, headYaw: 0, headPitch: 0, headRoll: 0, jaw: 0, fill: 0, fishKick: 0, lift: 0, sway: 0, bodyRoll: 0, stand: 0, load: 0, wet: 0, tailFan: 0, side: 1, young: 0,
     upLocal: V(0, 1, 0), accel: V(), hangDir: null, headTarget: null,
     // 以下是离开单车后的姿态（默认值 = 原来的骑行姿态）
     foot: 0, footPos: [V(), V()], footRot: [0, 0], fold: 0, bodyPitch: 0, headOff: V(), gripOff: V(), bodyYaw: 0, droop: 0 };
@@ -358,7 +358,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     if (st.fold > 0) { const F = st.fold, dr = st.droop; // 收翅贴身：肱骨向后，前臂折回向前，手再向后
       dirOf(14, side * (.07 + dr * .4), -.13 - dr * .5, -.97, tmpE).normalize(); slerpDir(df[0], tmpE, F, df[0]); dirOf(14, side * (.03 + dr * .2), .06 - dr * .5, .98, tmpE).normalize(); slerpDir(df[1], tmpE, F, df[1]); dirOf(10, -side * .13, -.03 - dr * .4, -.98, tmpE).normalize(); slerpDir(df[2], tmpE, F, df[2]); }
     for (let j = 0; j < 3; j++) slerpDir(df[j], dg[j], s, ds3[j]);
-    E[k].copy(S[k]).addScaledVector(ds3[0], HUM); W[k].copy(E[k]).addScaledVector(ds3[1], FORE); H[k].copy(W[k]).addScaledVector(ds3[2], HAND * lerp(.62, 1, s));
+    const ws = 1 - .55 * yg; E[k].copy(S[k]).addScaledVector(ds3[0], HUM * ws); W[k].copy(E[k]).addScaledVector(ds3[1], FORE * ws); H[k].copy(W[k]).addScaledVector(ds3[2], HAND * ws * lerp(.62, 1, s));
     if (s < .001 && st.fold < .001) W[k].copy(g);
     return [a0, a1, a2, flexUp];
   }
@@ -397,11 +397,11 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     return (b0 * (st.load * 1.5 * st.spread + .15) - (isP ? .10 : .03) * st.flapAmp * Math.cos(st.flapPhase) * st.spread * L * 2.2) * (w.len / L) ** 2; }
   const armD = [[V(), V(), V()], [V(), V(), V()]], dg0 = V(), df0 = V(), fdv = V(), ds3w = [V(), V()];
   const im = wings.instanceMatrix.array;
-  function setInst(w, bend) { const o = w.i * 16, a = w.wid, l = w.len; im[o] = Xx.x * a; im[o + 1] = Xx.y * a; im[o + 2] = Xx.z * a; im[o + 3] = 0; im[o + 4] = N.x; im[o + 5] = N.y; im[o + 6] = N.z; im[o + 7] = 0; im[o + 8] = D.x * l; im[o + 9] = D.y * l; im[o + 10] = D.z * l; im[o + 11] = 0; im[o + 12] = Bp.x; im[o + 13] = Bp.y; im[o + 14] = Bp.z; im[o + 15] = 1; aB.array[w.i] = w.under ? -bend : bend; }
+  function setInst(w, bend) { const o = w.i * 16, a = w.wid * (1 - .35 * yg), l = w.len * (1 - .66 * yg); im[o] = Xx.x * a; im[o + 1] = Xx.y * a; im[o + 2] = Xx.z * a; im[o + 3] = 0; im[o + 4] = N.x; im[o + 5] = N.y; im[o + 6] = N.z; im[o + 7] = 0; im[o + 8] = D.x * l; im[o + 9] = D.y * l; im[o + 10] = D.z * l; im[o + 11] = 0; im[o + 12] = Bp.x; im[o + 13] = Bp.y; im[o + 14] = Bp.z; im[o + 15] = 1; aB.array[w.i] = w.under ? -bend : bend; }
 
   const headL = V(), bodyRot = new THREE.Quaternion(), eul = new THREE.Euler();
   function update(state, dt) {
-    Object.assign(st, state); dt = Math.min(dt, .05); sm.time += dt;
+    Object.assign(st, state); dt = Math.min(dt, .05); if (st.young !== yg) { yg = st.young; UP.uYoung.value = yg; const k = 1 - .60 * yg; BL = .44 * k; upper.scale.set(1 + .1 * yg, 1 + .25 * yg, k); upper.position.z = .056 * (1 - k); HSC = 1.16 * (1 + .42 * yg); HS.setScalar(HSC); } sm.time += dt;
     UP.uAir.value = damp(UP.uAir.value, clamp(st.speed / 17, 0, 1), 4, dt); UP.uPhase.value += dt * (4 + st.speed * 1.9); UP.uWet.value = st.wet; UP.uFillV.value = st.fill;
     // 躯干：随踏频轻微起伏，冲刺时下伏
     const ped = st.crankAngle, breath = Math.sin(sm.time * 2.1) * .0022, pitchF = -.16 * st.flight + .20 * st.crouch - .10 * st.stand + st.bodyPitch;
@@ -415,10 +415,10 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     // 头：颈部像云台，抵消车身倾斜，保持与世界水平
     const cr = st.crouch, fl = st.flight, sc = st.scoop, B = bodyPts[4];
     headL.set(0, lerp(lerp(.425, .285, cr), .275, fl), lerp(lerp(.085, .375, cr), .145, fl));           // 相对颈根
-    if (sc > 0) headL.lerp(tmpA.set(st.side * .33, -.50, .40), sc);
+    headL.multiplyScalar(1 - .42 * yg); if (sc > 0) headL.lerp(tmpA.set(st.side * .33, -.50, .40), sc);
     headL.y += .02 * sw; headL.z += .19 * sw; // 仰头吞咽：脖子向前上方伸直
     headL.x += st.headYaw * .05 * (1 - sc); tmpA.copy(st.upLocal); headL.x += tmpA.x * .34 * (1 - sc); // 朝世界竖直方向补偿
-    headL.add(st.headOff); tmpB.copy(B).add(headL); const len = tmpA.copy(headL).length(); const nl = NECK_LEN * (1 + .16 * sc); if (len > nl * .96) tmpB.copy(B).addScaledVector(headL, nl * .96 / len);
+    headL.add(st.headOff); tmpB.copy(B).add(headL); const len = tmpA.copy(headL).length(); const nl = NECK_LEN * (1 + .16 * sc) * (1 - .38 * yg); if (len > nl * .96) tmpB.copy(B).addScaledVector(headL, nl * .96 / len);
     if (!sm.init) { sm.headP.copy(tmpB); sm.init = true; } const rate = 16; sm.headP.x = damp(sm.headP.x, tmpB.x, rate, dt); sm.headP.y = damp(sm.headP.y, tmpB.y, rate, dt); sm.headP.z = damp(sm.headP.z, tmpB.z, rate, dt);
     const hPitch = st.headPitch + lerp(.17, .10, cr) + fl * .05 + sc * .46, hYaw = st.headYaw - st.steer * .5 * (1 - fl);
     hy.copy(st.upLocal).lerp(Y, .15).normalize(); if (st.headRoll) hy.applyAxisAngle(Z, st.headRoll);
@@ -427,7 +427,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     m4.makeBasis(hx, hy, hz).setPosition(sm.headP); head.matrix.copy(m4).scale(HS); head.matrixWorldNeedsUpdate = true;
     // 颈
     local(F_HEAD, 0, -.012, -.022, tmpE); const T0 = nA.copy(FR[NB - 1].z); if (sw > 0) T0.addScaledVector(Y, .22 * sw).normalize(); const T1 = N.copy(hy).multiplyScalar(lerp(.78, .25, sc)).addScaledVector(hz, lerp(.62, .95, sc)).normalize(); if (sw > 0) T1.lerp(tmpA.set(0, 1, .30), sw * .9).normalize();
-    const B2 = Bp.copy(B), m = neckCurve(B2, T0, tmpE, T1, Math.min(NECK_LEN * (1 + .16 * sc), B2.distanceTo(tmpE) * lerp(lerp(1.44, 1.22, Math.max(cr, fl * .75)), 1.10, sw)));
+    const B2 = Bp.copy(B), m = neckCurve(B2, T0, tmpE, T1, Math.min(NECK_LEN * (1 + .16 * sc) * (1 - .38 * yg), B2.distanceTo(tmpE) * lerp(lerp(1.44, 1.22, Math.max(cr, fl * .75)), 1.10, sw)));
     for (let i = 0; i < NN; i++) { const u = (i + 1) / NN; hermite(u, m, tmpA); hermiteD(u, m, tmpB); tmpC.copy(bodyLeft).lerp(hx, u * u).normalize(); tmpD.copy(tmpA); setFrame(NB + i, tmpD, tmpB, tmpC); }
     // 眼睑
     sm.blinkT -= dt; if (sm.blinkT < 0) { sm.blink = 1; sm.blinkT = 1.6 + R() * 4; } sm.blink = Math.max(0, sm.blink - dt * 7); const bl = Math.max(Math.sin(sm.blink * Math.PI), sc * .5, st.squint || 0);
@@ -446,7 +446,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     // 翅
     for (let k = 0; k < 2; k++) { const side = k ? -1 : 1; local(16, side * .120, .062, 0, S[k]); const ang = wingSolve(k, side); ds3w[k].copy(ds3[2]); placeWing(k, side, ang);
       const J = [S[k], E[k], W[k], H[k]];
-      for (let j = 0; j < 3; j++) { const f = FR[F_ARM + k * 3 + j]; f.o.copy(J[j]); f.z.subVectors(J[j + 1], J[j]); const l = f.z.length(); f.z.multiplyScalar(1 / l); f.x.copy(armD[k][j]).addScaledVector(f.z, -armD[k][j].dot(f.z)).normalize(); f.y.crossVectors(f.z, f.x).multiplyScalar(side); if (j === 2) f.z.multiplyScalar(l / HAND); } }
+      for (let j = 0; j < 3; j++) { const f = FR[F_ARM + k * 3 + j]; f.o.copy(J[j]); f.z.subVectors(J[j + 1], J[j]); const l = f.z.length(); f.z.multiplyScalar(1 / l); f.x.copy(armD[k][j]).addScaledVector(f.z, -armD[k][j].dot(f.z)).normalize(); f.y.crossVectors(f.z, f.x).multiplyScalar(side); if (j === 2) f.z.multiplyScalar(l / HAND); else if (yg > 0) f.z.multiplyScalar(l / (j ? FORE : HUM)); } }
     // 尾
     for (let i = NW - nTail; i < NW; i++) { const w = WING[i], a = w.tail * lerp(.55, 1.0, st.tailFan); dirOf(1, Math.sin(a), lerp(.02, .16, st.flight) - .10 * a * a, -Math.cos(a), D).normalize(); dirOf(1, -Math.sin(a) * .25, 1, 0, N); N.addScaledVector(D, -N.dot(D)).normalize(); Xx.crossVectors(N, D); local(1, w.tail * .034, .012 - Math.abs(w.tail) * .008 - Math.abs(i % 2) * .0015, .01, Bp); setInst(w, .012); }
     wings.instanceMatrix.needsUpdate = true; aB.needsUpdate = true;

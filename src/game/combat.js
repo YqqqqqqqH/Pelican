@@ -12,8 +12,8 @@ export function createCombat(g) {
   const mesh = t => { const m = t === 'feather' ? new THREE.Mesh(featherG, gold) : new THREE.Mesh(t === 'cash' ? cashG : GEO[t], mat); m.castShadow = true; m.receiveShadow = true; grp.add(m); return m; };
   const pick = [], shots = [], c = { ammo: 6, items: [], pick, shots, chili: 0 }; const V = new THREE.Vector3(), D = new THREE.Vector3(), O = new THREE.Vector3(), Q = { x: 0, y: 0, z: 0 };
   c.drop = (type, x, y, z, o = {}) => { const k = { type, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, t: 0, life: o.life ?? 40, val: o.val, spin: R() * 6, mesh: mesh(type), fix: !!o.fix, id: o.id, tag: o.tag, rest: !!o.fix, cb: o.cb }; k.mesh.position.set(x, y, z); if (type === 'feather') k.mesh.scale.setScalar(1.6); pick.push(k); return k; }; c.unpick = k => { const i = pick.indexOf(k); if (i >= 0) { grp.remove(k.mesh); pick.splice(i, 1); } };
-  const recalc = () => { p.weight = c.items.reduce((s, i) => s + ITEMS[i.type].w, 0); c.cap = WHO[p.who].pouch; }; c.recalc = recalc;
-  c.gulpIn = (type, extra) => { if (c.items.length >= WHO[p.who].pouch) { g.emit('hint', { t: '喉囊满了' }); return false; } c.items.push({ type, ...extra }); recalc(); p.gulp = .5; g.emit('gulp', { type }); return true; };
+  const recalc = () => { p.weight = c.items.reduce((s, i) => s + ITEMS[i.type].w, 0); c.cap = g.evo?.pouch(WHO[p.who].pouch) ?? WHO[p.who].pouch; }; c.recalc = recalc;
+  c.gulpIn = (type, extra) => { if (c.items.length >= c.cap) { g.emit('hint', { t: '喉囊满了' }); return false; } c.items.push({ type, ...extra }); recalc(); p.gulp = .5; g.emit('gulp', { type }); return true; };
   // 生成弹丸
   function shoot(type, dir, sp, extra) { p.body.billTip(O); const m = mesh(type); shots.push({ type, x: O.x, y: O.y, z: O.z, vx: dir.x * sp + p.vel.x, vy: dir.y * sp + p.vel.y * .5, vz: dir.z * sp + p.vel.z, mesh: m, t: 0, ...extra }); m.position.copy(O); }
   c.fireAt = dir => { if (c.chili > 0) return; const it = c.items.pop(); if (!it) return false; recalc(); shoot(it.type, dir, it.type === 'bird' ? 17 : 27, { data: it }); p.jaw = 1; g.emit('spit', { type: it.type }); g.cam.kick(.25); return true; };
