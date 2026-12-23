@@ -5,7 +5,7 @@
 ## 接口
 `createSociety(g)` → `update(dt) use() hint() save() load(s) posts st mine folk gang bark(d,key) ride(d)`
 - `posts=[{id技能,name,x,z}]`：speech read tool cook medic teach write build science code，另有 law trade time boat。人走到 100 米内才生成，`d.act` 自动取第一项你还没学会的。
-- 发出事件：`talked{d,k,n}` `favor{id,n}` `hatgulp{d}` `photographed{d}` `swept{type}` `programmed{d,i}` `ride{d}` `poachers{n,called}` `fixed{d}`。听 `crisis{id:'oil',on,x,z}`，会来四个清污志愿者（没有实测过）。
+- 发出事件：`talked{d,k,n}` `favor{id,n}` `hatgulp{d}` `photographed{d}` `swept{type}` `programmed{d,i}` `ride{d}` `poachers{n,called}` `fixed{d}`。听 `crisis{id:'oil',on,x,z}`，会来四个清污志愿者（手动发事件试过，真油污事件没接上试）。
 - 练习计数：和人说话 `speech`，修好断电机器人 `tool`，改写机器人 `code`，接入 `link`。
 - ai.js 小改一处：`say()` 先问 `g.society?.bark?.(d,key)`，人和机器人才不会说鸟的台词。
 
@@ -23,7 +23,8 @@
 `g.cost.society` 0.02–0.09 ms。`dev/perf.mjs 2`（1080p，全游戏）六个场景 5.9–10 ms。
 
 ## 未做、没验证
-- 雨天护理机器人给老人打伞：姿态看过，游戏里没碰到过这一对，没截到图。
+- 雨天护理机器人会撑伞陪着老人，但老人自己有时也撑一把，两把伞并排。
 - 人掉渔线没有做成危险物，只留给 crisis。
-- 13 个请求只完整跑过苏遥那一个；举报偷猎者、改写“跟着我”、接入视线没跑过。
-- 存档读写没有单独测过。
+- 13 个请求只跑过苏遥（交东西）和任老师（条件达成）两个；改写“跟着我”“去捡垃圾”、接入视线没跑过。
+- 存档只测过 save/load 函数往返，没有整局存档重进。
+- 清扫机器人扫雏鸟、摘帽子、接电、骑快递、打散和举报偷猎者都在脚本里各跑通过一次，没有真人长时间游玩。
