@@ -21,7 +21,7 @@ export function createSociety(g) {
   // ───────── 几种现成的动作（ped.script）：站定、追、跟、守家 ─────────
   const turn = (d, x, z, dt) => { d.yaw += wrapA(Math.atan2(x - d.x, z - d.z) - d.yaw) * (1 - Math.exp(-7 * dt)); };
   const HOLD = (d, dt) => { d.hT -= dt; d.spd = damp(d.spd, 0, 9, dt); if (d.hP) turn(d, p.pos.x, p.pos.z, dt); else if (d.hx !== null) turn(d, d.hx, d.hz, dt); if (d.hT < 0) { d.script = d.scr0 || null; d.hF?.(d); d.hF = null; } return d.hG; };
-  const hold = (d, gait, t, me = true, x = null, z = null) => { d.hG = gait; d.hT = t; d.hP = me; d.hx = x; d.hz = z; d.hF = null; d.script = HOLD; };
+  const hold = (d, gait, t, me = true, x = null, z = null) => { if (d.role === 'cast') return; /* 演员在演戏，别拉去路边搭话：放回来时他就下班走人了 */ d.hG = gait; d.hT = t; d.hP = me; d.hx = x; d.hz = z; d.hF = null; d.script = HOLD; };
   const CHASE = (d, dt) => { d.hT -= dt; const t = d.tg, x = t.pos ? t.pos.x : t.x, z = t.pos ? t.pos.z : t.z, hit = hyp(x - d.x, z - d.z) < d.hR; if (!hit) ai.walkTo(d, x, z, d.hV, dt, 9); if (hit || d.hT < 0 || t.gone || t.dead && t !== p) { const f = d.hF; d.hF = null; d.script = d.scr0 || null; if (hit) f?.(d, t); } return d.hG || (d.spd > 1.8 ? 'run' : 'walk'); };
   const chase = (d, tg, v, r, t, f, gait = null) => { d.tg = tg; d.hV = v; d.hR = r; d.hT = t; d.hF = f; d.hG = gait; d.script = CHASE; };
   const HOME = (d, dt, q) => { if (hyp(d.hmx - d.x, d.hmz - d.z) > .7) { ai.walkTo(d, d.hmx, d.hmz, d.S.walk, dt); return 'walk'; } d.spd = damp(d.spd, 0, 9, dt); d.yaw += wrapA(d.hmy - d.yaw) * (1 - Math.exp(-4 * dt)); return d.g0; };
