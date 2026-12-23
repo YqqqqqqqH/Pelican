@@ -1,7 +1,7 @@
 // 出生地：盐风岛月牙湾的鹈鹕巢区——树枝垫的巢、蛋、苇丛（能藏）、天上的影子、能吃的小东西，以及蛋壳里面。
 import * as THREE from 'three'; import { U, atmosphere, clamp, damp, lerp, smooth, rng } from '../common.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const HOME = { x: 97, z: 160, hill: [52, 92] };
+export const HOME = { x: 97, z: 160, hill: [126, 124] };
 const REEDS = [[88, 167, 2.6], [104, 168, 2.4], [90, 151, 2.8], [108, 154, 2.3], [79, 159, 2.2], [98, 145, 2.4], [84, 143, 2.6], [112, 163, 2.2]], NESTS = [[97, 160, 1], [103.5, 164.5, .92], [89.5, 159, .95], [100, 150.5, .9], [110, 158, .88]];
 export function createNest(g) {
   const W = g.world, grp = new THREE.Group(), R = rng(4711), rr = (a, b) => a + (b - a) * R(), Y = (x, z) => W.base(x, z); grp.name = 'nest'; g.scene.add(grp); const N = { home: V(HOME.x, Y(HOME.x, HOME.z), HOME.z), group: grp }, M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = V(), P = V(), c = new THREE.Color();
