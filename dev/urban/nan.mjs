@@ -1,0 +1,3 @@
+import { loadData, createWorld } from '../../src/peru/world.js'; import { Geo } from '../../src/peru/urban_geo.js'; import { buildOne } from '../../src/peru/urban_plan.js'; import { AT } from '../../src/peru/urban_tex.js';
+for (const k in AT) AT[k] = k === 'blob' ? [0, 0, 1, 1] : Array(12).fill([0, 0, 1, 1]);
+const w = createWorld(await loadData()), G = new Geo(), D = new Geo(1 << 14), b = w.buildings.find(b => b.id == process.argv[2]); const o = G.vert; G.vert = function (x, y, z, ...r) { if (!(Math.abs(x) + Math.abs(y) + Math.abs(z) < 1e5)) { console.log(x, y, z, new Error().stack.split('\n').slice(2, 7).join('\n')); process.exit(); } return o.call(this, x, y, z, ...r); }; G.reset(b.x, b.y, b.z); buildOne(G, D, w, b, 0);

@@ -1,0 +1,5 @@
+import { loadData, createWorld } from '../src/peru/world.js'; import { createNet } from '../src/peru/roads_net.js'; const w = createWorld(await loadData()), n=createNet(w);
+for(let z=-800;z<=450;z+=30){let x=-2450;/*最西的镇内路*/let wx=1e9;for(const e of w.edges){if(e.name!=='lima')continue;const A=w.nodes[e.a],B=w.nodes[e.b];if((A.z-z)*(B.z-z)>0)continue;const t=(z-A.z)/(B.z-A.z||1),X=A.x+(B.x-A.x)*t;if(X<wx)wx=X}const L=[];let edge=0;for(let d=0;d<70;d+=1){const h=w.heightAt(wx-d,z);if(!edge&&d>4&&w.heightAt(wx-d+1,z)-h>.6)edge=d;if(d%6===0)L.push(h.toFixed(0))}console.log(z,wx.toFixed(0),'崖边距路中',edge,L.join(' '))}
+// 码头
+const c=w.town.chorrillos;for(const z of[560,580,600,620,640,660]){const r=[];for(let x=-2720;x>-3000;x-=10)r.push(w.heightAt(x,z).toFixed(1));console.log('muelle',z,r.join(' '))}
+let west=null;for(const e of w.edges)if(e.name==='chorrillos'){const A=w.nodes[e.a];if(!west||A.x<west.x)west=A}console.log(west.x,west.z,west.y);console.log(w.META.isles?.filter(i=>Math.hypot(i.x+2800,i.z-600)<500));

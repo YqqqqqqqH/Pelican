@@ -1,0 +1,3 @@
+#!/bin/bash
+# bash dev/urban/s.sh 前缀 "L('colonial',0,{d:8})" ...
+p=$1; shift; a=(); for e in "$@"; do a+=("(await import('/dev/urban/look.js'), await ($e))"); done; MOD=${MOD:-urban} CUT=${CUT:-400} bash dev/w.sh $p "${a[@]}"

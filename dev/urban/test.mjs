@@ -1,0 +1,6 @@
+// node 里把每种风格各级都盖一遍，查异常、NaN、三角形数与耗时
+import { loadData, createWorld } from '../../src/peru/world.js'; import { Geo } from '../../src/peru/urban_geo.js'; import { buildOne, ownStyles } from '../../src/peru/urban_plan.js'; import { AT } from '../../src/peru/urban_tex.js';
+for (const k in AT) AT[k] = k === 'blob' ? [0, 0, 1, 1] : Array(12).fill([0, 0, 1, 1]);
+const w = createWorld(await loadData()), G = new Geo(), D = new Geo(1 << 14), S = {}; const step = +(process.argv[2] || 5);
+for (let i = 0; i < w.buildings.length; i += step) { const b = w.buildings[i]; if (!ownStyles.includes(b.style)) continue; for (let q = 0; q < 4; q++) { G.reset(b.x, b.y, b.z); D.reset(b.x, b.y, b.z); const t = performance.now(); try { buildOne(G, D, w, b, q); } catch (e) { console.log(b.id, b.style, q, e.stack.split('\n').slice(0, 4).join('|')); process.exit(1); } const s = (S[b.style] ||= [0, 0, 0, 0, 0, 0, 0, 0, 0]); s[q] += G.k / 3; s[4 + q] += performance.now() - t; if (!q) s[8]++; for (let k = 0; k < G.n * 3; k++) if (!(Math.abs(G.P[k]) < 200)) { console.log('坏顶点', b.id, b.style, q, k, G.P[k]); process.exit(1); } } }
+for (const k in S) { const s = S[k], n = s[8]; console.log(k.padEnd(11), n, 'tri', s.slice(0, 4).map(v => Math.round(v / n)).join('/'), 'ms', s.slice(4, 8).map(v => (v / n).toFixed(2)).join('/')); }

@@ -1,0 +1,2 @@
+L="(await import('/dev/roads_check.js'),1)"
+MOD=roads bash dev/w.sh roads6 "$L" "V.at(-2000,1.7,-520,3,0,10)" "RC.walk(-2000,-520,-2400,-300)" "RC.walk(-2640,-300,-2640,300)" "V.at(-2503,40,-230,3.1,-.7,10)" "RC.parts()" "RC.vis()" "V.at(-2000,1.7,-520,3,0,10)" "RC.parts()" "RC.vis()" "V.at(1105,3,-975,.3,0,10)" "RC.height(1105,-975)" "RC.vis()" "V.at(-1919,3,378,.3,0,10)" "RC.height(-1919,378)" "V.at(-2640,30,640,.3,-.5,10)" "RC.height(-2640,640)" "RC.vis()" | grep -v nodes | cut -c1-400

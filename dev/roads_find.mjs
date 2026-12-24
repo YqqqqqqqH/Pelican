@@ -1,0 +1,5 @@
+import { loadData, createWorld } from '../src/peru/world.js'; import { createNet } from '../src/peru/roads_net.js'; const w = createWorld(await loadData()), n=createNet(w);
+const f=(name,t,k=8)=>{const l=w.edges.filter(t);console.log(name,l.length);for(let i=0;i<Math.min(k,l.length);i++){const e=l[Math.floor(i*l.length/k)]||l[i],A=w.nodes[e.a];console.log(' ',e.id,(A.x+e.dx*e.len/2).toFixed(0),(A.z+e.dz*e.len/2).toFixed(0),'len',e.len.toFixed(1),'slope',((e.y1-e.y0)/e.len).toFixed(2),'clear',(((e.y0+e.y1)/2)-w.heightAt(A.x+e.dx*e.len/2,A.z+e.dz*e.len/2)).toFixed(1))}};
+const ok=e=>{const A=w.nodes[e.a];return w.heightAt(A.x+e.dx*e.len/2,A.z+e.dz*e.len/2)<(e.y0+e.y1)/2+.3};
+f('stair steep',e=>e.kind==='stair'&&Math.abs(e.y1-e.y0)/e.len>.25&&ok(e));f('plank high',e=>e.kind==='plank'&&ok(e)&&(e.y0+e.y1)/2-w.heightAt((w.nodes[e.a].x+w.nodes[e.b].x)/2,(w.nodes[e.a].z+w.nodes[e.b].z)/2)>1);
+for(const k of['hw','rd','dirt','track','lane','plank'])f('bridge '+k,e=>e.bridge&&e.kind===k&&ok(e)&&(e.y0+e.y1)/2-w.heightAt((w.nodes[e.a].x+w.nodes[e.b].x)/2,(w.nodes[e.a].z+w.nodes[e.b].z)/2)>2,5);
