@@ -7,7 +7,8 @@
 - 进度：见本节末尾的清单。
   - [x] 地形、水、阴影、世界层
   - [x] 街道 roads / 城市建筑 urban / 聚落遗迹 rural / 植被 flora：四个都已装进真游戏；三个代理撞用量上限中断在性能打磨阶段，文件完整。720p 整帧（含 GPU）利马 10.7、乔里约斯 11.8、普诺 9.8 ms；2560 宽时 urban 单模块约 +3.5–6.8 ms（未再压）
-  - [ ] 场景收尾（roads / urban / flora 三个代理接着现有文件做）：工作流 wf_27e86abe-37b（脚本 peru-scenery-finish-*.js）；取代已中断的 wf_c692d70e-7d4，旧的不要再续跑
+  - [x] 场景收尾 wf_27e86abe-37b 已完成（路缘石、夜灯、教堂与立面、岸林、农田、性能）。随后主会话修了：楼伸进路面 575→4 栋（world.js yieldRoad，`node dev/pwalk.mjs` 查）、田垄盖住公路、stream.js 跨级重叠、碎石坡背阴发黑
+  - 场景待办：(-1550,-596) 路口浅色楔形面；(1150,-867) 草皮顶穿沥青；地形高出山路路面；water.update 飞行时单帧 38 ms 尖峰；雨林夜里过暗；林冠上空 1440p 约 2.4–3 ms；urban draw call 至多约 168（接受）
   - [ ] 玩法四模块 people / fauna / garage+traffic / interiors：工作流 wf_df73e2ae-853（脚本 peru-life-*.js），契约在 CONTRACT.md 末尾；中断时看 src/peru/ 里各前缀文件写到哪，接着写
   - [x] 主程序 src/peru/main.js（模块清单 modules.js，缺的模块自动跳过）、玩家 player.js、天气与季节 weather.js、生存核心 survive.js、采集/合成/建造 items.js + items_def.js、界面与手记 ui*.js。页面 `peru.html`；测试 `MOD=items,survive,ui bash dev/g.sh 前缀 "表达式"…`（shots/g/），生存数值 `bash dev/psurv.sh`
   - [ ] 整合、回归、性能、独立评审、更新网页
