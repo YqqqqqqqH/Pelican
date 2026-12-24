@@ -1,0 +1,567 @@
+{
+ "新手实玩": {
+  "overall": "我用真实键鼠从标题画面玩起：走、游、捕鱼、吃、合成、死亡、重来、存档续玩、偷车、骑车、进屋、偷摊、换东西、被网都按过一遍。之后用两种脚本玩家在十来个地区跑了 1–4 天，再读代码解释现象。\n\n底子很好：世界的样子、手记和对白的文字、厄尔尼诺弧线，都撑得起“自己探索”。但第一次玩的人会撞上几处硬伤：\n1. 所有提示语约 0.3 秒就被空行顶掉，“为什么不行”的反馈基本看不到。\n2. 水里的船按 F 永远是喝水，在水面上开不走任何小船。\n3. 死亡和被抓反而有好处。死一次，翅伤从 78 变 46，马上能飞，时钟还倒流；被网十几秒，重伤和寄生虫全好。这和“困难拉满”相反。\n4. 学会按住 Q 之后，出生岛前两天没有压力；一条开局手记讲清处境，却看不清。\n\n前三条改动都不大，应当最先修。",
+  "good": [
+   "手记和居民对白是全作最好的部分：短、具体、有地方味，利马、码头、圣谷、高原、雨林的口气明显不同；旧报纸、水位刻痕、机修工本子这些厄尔尼诺线索是很好的好奇心钩子。",
+   "难度随日子真的变：同一套“谨慎玩家”脚本，第 1 天起在出生岛活满 48 小时且满血；第 15 天起第 80 小时渴死，第 22 天起第 31 小时渴死。",
+   "地区死因确有区别（脚本玩家）：沙丘 6–7 小时渴死，高原城镇 1.6 小时被狗咬死，雨林 32 小时死于食人鱼和鱼刺咬伤，圣谷 48 小时满血活着。",
+   "身体页的句子、“咸的。越喝越渴”、配方试错和“没成的摆法”记录，做到了不说教又给方向。",
+   "合成、背包、手记、地图、暂停、存档后“接着活”、进屋、开出租车、骑自行车、偷摊上香蕉、把鱼给摊主，都用真实按键跑通过。",
+   "城市街景的电线、骑楼、招牌、摊车和行人密度已经像真实的利马街区（shots/review/q0.jpg、r2.jpg）。"
+  ],
+  "findings": [
+   {
+    "title": "几乎所有屏幕提示约 0.3 秒就消失：ui.hint 被当成“按键提示”反复调用，不停塞空行",
+    "severity": "严重",
+    "evidence": "实测：站在利马街上发一条提示，在屏幕上只存活 319 ms（设计为 3 秒）。当时 #msg 里是三个空的 <p></p>，G.modHint() 返回的是一个 HTMLParagraphElement。截图 shots/review/v0.jpg（按 E 后 60 ms，“喉囊里没有能吃的”还是半透明）和 v1.jpg（0.7 秒后已无）。原因：ui.js 第 12 行 `ui.hint = ui.toast`；main.js 的 g.modHint 会依次调用每个模块的 hint()，前面模块都没提示时就轮到 ui.hint()，每 0.15 秒插入一条空提示，而 #msg 最多留 3 条。",
+    "impact": "只要脚边没有可按键的东西，“还不会搭东西。按 I……”“喉囊太重，飞不起来”“冻醒了”“饿醒了”“有东西盯着，睡不着”“第 N 天”都会一闪而过。新手得不到“为什么不行”的答案，这也是开局茫然的主要来源之一。",
+    "fix": "src/peru/ui.js 删掉 `ui.hint = ui.toast`（调用处改用 ui.toast）；src/peru/main.js 的 g.modHint 跳过 ui，并只接受带 k 和 t 的返回值。",
+    "files": "src/peru/ui.js:12, src/peru/main.js (g.modHint)"
+   },
+   {
+    "title": "停在水上的小船开不走：F 永远先变成“喝水/喝海水”",
+    "severity": "严重",
+    "evidence": "真实按键试了三处，人都贴在船边：Huanchaco 的 caballito，提示“F 喝海水”，按 F 后仍是 swim（shots/review/s1.jpg）；乌鲁斯的 totora，提示“F 喝水”，仍是 swim（s2.jpg）；贝伦的 canoa，同样（s3.jpg，之前还因喝河水得了寄生虫）。原因：模块顺序里 items 在 garage 前面；items.js 的 use() 只要 drinkable() 有值就喝水并返回 true，garage.use 轮不到。站在甲板低于水面 0.9 m 的船上也满足这个条件。",
+    "impact": "用户点名要“多种交通工具”，而芦苇船、独木舟、小木船这些最有地方特色的，在水面上都开不走。玩家还会因此误喝脏水得病。",
+    "fix": "src/peru/items.js 的 use() 和 hint()：喝水前先问 g.garage 近旁有没有能开的船，有就让出 F；或在 main.js 里统一按“船车 > 人 > 门 > 喝水”排优先级，提示和动作共用同一个排序。",
+    "files": "src/peru/items.js (drinkable/use/hint), src/peru/garage.js (pick/use), src/peru/main.js (use)"
+   },
+   {
+    "title": "死一次反而更强，而且时间倒流",
+    "severity": "严重",
+    "evidence": "真实流程：第一只在第 1 天 16:39 饿死（shots/review/l0.jpg），点“下一只”后变成第 1 天 06:01（l1.jpg）。survive.js 的 reborn 写死 `g.hour = 6`，没有 g.day++。\n开局：生命 64、翅伤 78、割伤 30、羽毛 55。\n重生：生命 78、翅伤 46、无割伤、羽毛 70。\n翅伤超过 52 完全飞不了，所以第一只要养很久才能飞，第二只落地就能飞。我重生后约 1 分钟就从水面起飞了。",
+    "impact": "最快的“治翅膀”办法是开局把自己饿死，与“困难拉满”正好相反。手记里同一天先记 16 点的死，再记 6 点的生，世界的时间也不可信了。",
+    "fix": "src/peru/survive.js reborn：时间推进到下一个清晨（当时已过 6 点就 g.day++ 并 emit('day')）；没有窝时的翅伤和体征不优于开局，例如翅伤 70 以上；有窝时才给较好的起点，让“搭窝”成为真正的回报。",
+    "files": "src/peru/survive.js:41"
+   },
+   {
+    "title": "被巡警网住是全游戏最好的治疗",
+    "severity": "重要",
+    "evidence": "把状态设为生命 40、饱 30、水 30、翅伤 70、寄生虫 22，在拉维多利亚街上站着不动，约 15 秒后被网。醒来是第 2 天 07:06：生命 80、饱 58、水 66，伤病全清（shots/review/v3.jpg 和打印值）。代价只是喉囊清空。代码在 people.js 的 stepCaught：每种病 heal 70，饱和水补到 58/66，生命 +25。",
+    "impact": "受伤的玩家最优解是飞去利马啄人，等着被抓，“被追、被网”变成免费医院，城市里的危险感没了。救助这个设定本身很好，问题在数值。",
+    "fix": "src/peru/people.js stepCaught：只处理翅伤和割伤，并且只减一部分；关 2–3 天，让危机和水温继续走；同一只鸟第二次以后效果递减，或被转运到更远的放飞点；寄生虫、感染不清零。",
+    "files": "src/peru/people.js (stepCaught)"
+   },
+   {
+    "title": "讲清处境的唯一一条开局手记看不清，还重复三遍“左翅抬不起来”",
+    "severity": "重要",
+    "evidence": "shots/review/c0.jpg：右上角细体白字压在亮云上，“鱼不见了，水是暖的”几乎读不出。同屏有“翅伤。左翅抬不起来。”“割伤。在流血。”“……左翅抬不起来。……”，左下角又写一遍，中间还有大字地名。c2.jpg（约 7 秒后）已全部消失。c5.jpg 的手记同样难认。",
+    "impact": "玩家最需要知道的“我是谁、发生了什么、鱼为什么没了”没有传到。只能看见一片沙和石头，第一个动作提示是“吸起石块”。",
+    "fix": "开局时 src/peru/survive.js 的翅伤、割伤不再单独写手记，只留那一句，并延迟到地名淡出后再出现，停留 8 秒以上；src/peru/ui_css.js 给 #nt 加字重和深色描边或淡底。开场镜头里放一两条搁浅的死鱼或一只捕鱼的同类，用画面暗示去水边。",
+    "files": "src/peru/survive.js (start 事件、ail), src/peru/ui.js, src/peru/ui_css.js"
+   },
+   {
+    "title": "游泳时身前隆起一道比自己还高的水墙，双腿悬空跑，尾流强度疑似随帧率变化",
+    "severity": "重要",
+    "evidence": "shots/review/e4.jpg、m2.jpg：只按 W 或 W+Shift，鹈鹕站在水坑里，两条腿全露在外面，后面一大片白沫。另一张 r4.jpg 里几乎没有水墙，当时后台有第二个页面在跑，帧率较低。代码：main.js 的 frame() 每帧调用 ocean.disturb(…, .25, .3)，没有乘 dt；60 帧下叠得更高（帧率这一因果是推断，未单独测帧率）。",
+    "impact": "游泳和捕鱼是开局的主要活动，玩家一直盯着这个画面，很出戏。高刷新率显示器上可能更夸张。",
+    "fix": "src/peru/main.js：扰动按时间累积，每 1/30 秒一次或强度乘 dt*60；幅度随速度变化，常速游泳只留 V 形小波纹。用 30/60/144 帧各截一张对比。",
+    "files": "src/peru/main.js (frame 中 ocean.disturb)"
+   },
+   {
+    "title": "捕鱼就是在水面按住 Q，出生岛头两天没有压力",
+    "severity": "重要",
+    "evidence": "真实按键：清晨在出生岛外按住 Q 加 W 共 35 秒，喉囊里有 15 条鱼；中午不到 40 秒也有 8 条，没有任何瞄准、时机或下潜。脚本玩家：“谨慎”在岛上 48 小时吃 69 条鱼，生命 100，只得过一次“孤单”（可能是脚本换地点时残留的计时）；“笨玩家”乱走也活满 48 小时，生命 69。代码：items.js 的 fishing()，水深够就按时间随机给鱼。",
+    "impact": "DESIGN 表里外海是“高”难度，实际是全图最安全的地方之一。玩家十分钟内就学会“漂着按 Q”，之后没有理由冒险，中期目标也立不住。捕鱼作为核心动作缺少手感。",
+    "fix": "src/peru/items.js fishing()：在水面盲吸的概率大幅降低，主要靠看得见的鱼群、鸟群下方、俯冲入水和下潜；同一片水反复吸会减产；吸水占满喉囊，要花时间排水。src/peru/fauna_ai.js：让海狮和偷鱼的鸥在玩家囤鱼时更常来。",
+    "files": "src/peru/items.js (fishing), src/peru/survive.js (fishK), src/peru/fauna_ai.js"
+   },
+   {
+    "title": "伤翅时按“怎么动”教的方式起飞，没有任何反应",
+    "severity": "重要",
+    "evidence": "按空格跳起，半空再按空格：没有文字（#msg 为空），只是跳了一下（shots/review/g0.jpg）。player.js 这时发出 'flutter' 事件，全项目没有一处监听它（grep 结果只有发出处）。",
+    "impact": "帮助页写“半空再按就飞”，新手会以为按键坏了，或反复试。翅伤是开局的核心设定，应当用动作表现出来。",
+    "fix": "监听 'flutter'：只张右翅歪一下、掉一两根羽毛、一声痛叫，第一次写一句短手记（如“右边使劲，左边没有跟上”）。动作放 src/peru/player.js 的 pose，声音放 sound.js，手记放 survive.js。",
+    "files": "src/peru/player.js:33, src/peru/survive.js, src/peru/sound.js"
+   },
+   {
+    "title": "第一个窝的材料在出生滩附近凑不齐，第一只鸟基本没有机会留下重生点",
+    "severity": "一般",
+    "evidence": "粪土窝要鸟粪 2 + 枯枝 2，或海带 3 + 羽毛 2。实测出生滩 60 m 内可捡：石块 68、鸟粪 9、羽毛 5、海带 1、枯枝 0。全岛散落物统计有 29 根枯枝，绝大多数在 45–130 m 高的崖顶，海边只有一根，在约 235 m 外；items_def.js 的 LOOT.isle 没有海带。我用真实按键走了约 1 游戏小时加西边 200 m，配方试出来了，仍搭不成。",
+    "impact": "窝决定下一只从哪开始，是死亡系统里唯一的积累，却在最需要它的第一天够不着。玩家知道了配方，却只能看着“海带 1/3”。",
+    "fix": "src/peru/items_def.js：LOOT.isle 加海带（潮线附近）和少量低处枯枝，或让粪土窝可用“鸟粪 3 + 羽毛 3”；大潮、涌浪后在滩上多冲些海带和浮木，让材料成为天气带来的机会。",
+    "files": "src/peru/items_def.js (LOOT.isle, PLANS.nest1)"
+   },
+   {
+    "title": "日历一天跳五天，界面上“第 2 天”和“十一月26日”并排",
+    "severity": "一般",
+    "evidence": "第 1 天显示“十一月21日”，过一夜，第 2 天显示“十一月26日”（shots/review/v3.jpg、w0.jpg）。死亡页又按“活了 N 天”计。",
+    "impact": "玩家会以为出错或自己睡了五天。节日只在一两个日期上，五天一跳容易错过，也没法靠日历去等。",
+    "fix": "src/peru/weather.js 的 date()：界面只显示月份和旬（如“十一月下旬”），或手记里把一次日出写成“这几天”；节日按时间窗触发，保证跳过的日期也能撞见。",
+    "files": "src/peru/weather.js, src/peru/ui.js"
+   },
+   {
+    "title": "坐在车里仍提示“钻进出租老轿车”“骑走自行车”",
+    "severity": "一般",
+    "evidence": "已上车、速度表在显示，提示仍是“F 钻进出租老轿车”（shots/review/s0.jpg）和“F 骑走自行车”（r3.jpg）；此时按 F 实际是下车。garage.js 的 hint() 没判断 p.mode === 'veh'。",
+    "impact": "玩家不知道怎么下车；提示和动作相反，会让人不再相信提示。",
+    "fix": "src/peru/garage.js hint()：在车上时返回“下车/下船”，行驶一段时间后隐藏。",
+    "files": "src/peru/garage.js:45"
+   },
+   {
+    "title": "同一时刻只显示一个提示，偷盖过了换，海上常驻“喝海水”",
+    "severity": "一般",
+    "evidence": "带着鳀鱼站在香蕉摊主旁，屏幕只有“Q 吸起 香蕉”（shots/review/w0.jpg），而 people.hint 此时能返回“F 把鳀鱼给她”（换个角度后实测出现，按 F 成功）。海上只要水分低于 96，屏幕中央就一直挂着“F 喝海水”（d6–d8、e0–e6、m0–m2），喝了又说“越喝越渴”。",
+    "impact": "玩家在摊前只看到“偷”，发现不了以物易物。海上那行字挡画面，还在诱导一个错误动作。",
+    "fix": "src/peru/main.js modHint：Q 和 F 各取一条，最多并排两条；src/peru/items.js：海水不给常驻提示，只在水分低于 25 且面朝水时出现，或第一次喝过之后不再提示。",
+    "files": "src/peru/main.js, src/peru/items.js (hint), src/peru/people.js"
+   },
+   {
+    "title": "几处用词会让人误解",
+    "severity": "小",
+    "evidence": "1. 刚捞进喉囊就写“吃到鳀鱼。”（shots/review/d8.jpg，与“捡到鳀鱼。”同时出现），survive.js 在 'fish' 事件里写，此时还没吃。\n2. 帮助页“G　拉”会被读成拖拽（b0.jpg）。\n3. 海带加羽毛做成的叫“粪土窝”（i1.jpg）。\n4. 被抢的司机喊“¡Oe, bájate!”等四句西语，其余居民都说中文（garage.js take）。\n5. 帮助页没写骑车、开船、搭建时滚轮旋转的按键。",
+    "impact": "都不致命，但在一套这么讲究的文字里很显眼。",
+    "fix": "“吃到”改“捞到”，或移到 'ate' 事件；“拉”改“拉屎”；海带版窝另起名（如“海带窝”）；司机的话改中文，西语只留称呼；帮助页补一行“车船上：WASD 开，F 下”。",
+    "files": "src/peru/survive.js, src/peru/ui.js (KEYS), src/peru/items_def.js, src/peru/garage.js (take)"
+   }
+  ],
+  "notChecked": [
+   "脚本玩家很笨：只会找最近的深水和按 Q/E/F/R/Z，不会找市场、绿洲、遮阴。渔港、利马、雾丘、云雾林、湖边的饿死渴死有一部分是脚本不会找吃的，不能当成真人存活率；每个地区只跑了一次，冰川两次都在开头摔死，也不算数。",
+   "脚本在 ?test 页里加速跑逻辑，生存数值与玩家页同一套代码，但没有逐项对照。",
+   "去各城市、船边、摊边是用 G.goto 传送过去再按真实按键，没有从出生岛一路飞过去。",
+   "火车（车顶搭乘、进站）、晒鱼架、捕雾网、贮藏箱、火塘、芦苇筏没有实际用；窝没有搭成，睡觉只看到入睡画面，没有完整睡过一夜。",
+   "进杂货铺成功，但鼠标转了视角后脚本没走回门口，没有确认出门。",
+   "危机（油污、禽流感、泥石流、停电等）和节日现场只读了代码，没有亲眼看到；几小时后的耐玩度是按事件日程推断的。",
+   "声音、音乐、手柄、触屏、设置里各滑条的实际效果没有检查。",
+   "性能没有专门测；游泳水墙随帧率变化是由代码和两张截图推断的。"
+  ]
+ },
+ "画面": {
+  "overall": "我一共拍了约 150 个画面，全部地区加 18 类室内都看过。\n\n远景和中景已经像一个真实的地方：利马街道、棚户坡、浮岛、火车、海面都立得住，建筑不再是用户说的“粗糙、整齐”。现在拖后腿的是四类问题：\n\n- **状态类画面没做完**：湖里潜水看不到水，“沙暴”时天是蓝的，夜里主角几乎全黑。\n- **地形遮罩太粗**：冰川边缘是一排锯齿，陡坡上的草皮被拉成竖条。\n- **生物近看露馅**：美洲狮和狗像陶土玩具，人脸像塑料娃娃。\n- **个别地标材质或布局不对**：昌昌古城像木雕，马丘比丘的房子散落在田里。\n\n**影子的结论**：\n- “影子缺失”属实。阴影贴图只跟着玩家，覆盖半径约 14 米；圈外的动物和人没有任何影子，也没有接触暗斑。\n- “影子与脚错开”在主角身上没有复现。放大后，细腿的影子一直连到脚底，只是又细又淡，远看像身体的影子飘在一边。\n- 美洲狮在坡上后脚略悬空，这是另一个原因。\n\n**左下角剪影**：我开始评审时还是白色卡通鸟（art1）。06:22 ui_draw.js 被改过，之后的截图里已是灰褐身、白头、彩喙，与主角一致。这条不再列为问题。",
+  "good": [
+   "利马老城、巴兰科、乔里约斯的街景层次足：木阳台、剥落墙皮、电线、店招、旧车、人行道高差都有，不同城区一眼能分开（shots/g/art1-1.png、art1-7.png、art1-8.png）。",
+   "圣克里斯托瓦尔坡的体量、错落和俯瞰利马的视线很有说服力，摆放不整齐（art2-2.png、art9-13.png）。",
+   "乌鲁斯浮岛的水面、芦苇船、瞭望塔和黄昏逆光是全图最好看的一组（art8-8.png、art8-9.png）。",
+   "高原火车的车体、车窗里的乘客、道砟和小站都经得起近看（art10-3.png、art10-4.png）。",
+   "开阔海面的波浪、黄昏云层和远岸轮廓自然，地平线没有断缝（art4-13.png、art4-14.png）。",
+   "鹈鹕主角的羽片、颈部配色和喙近看成立，白天与场景的光照一致（art5-14.png、art3-4.png）。",
+   "室内类型确实有地方差别：织布屋、芦苇屋、吊脚屋、长屋、市场各有自己的材料和陈设（art6-4.png、art6-12.png、art6-13.png、art6-14.png）。"
+  ],
+  "findings": [
+   {
+    "title": "在湖里潜水看不到水：镜头在水面以下，画面却是晴天下的干沙地",
+    "severity": "严重",
+    "evidence": "的的喀喀湖 (1690,2260)，11 点，玩家放到水下 3 米。打印值：水面 640、湖底 625.7、镜头 y=638.8、G.underwater=true。截图 shots/g/art8-16.png 是蓝天白云加一片黄色地面，鹈鹕像悬空站着，没有水色、没有水面、没有能见度衰减。自由机位 art8-17.png 相同。亚马逊牛轭湖 (3890,870) 水下 1 米也是整片草绿地面加蓝天（art4-17.png）。海里 (-3700,-300) 有水面和薄雾，但海床是一整片无细节的平沙（art9-14.png）。",
+    "impact": "高原和雨林要靠湖鱼活命，玩家必然会潜水。一下水就像掉进沙漠，直接出戏，也无法判断深浅和方向。",
+    "fix": "src/peru/main.js 第 50 行已算出 underwater，但湖泊没有对应画面。在 src/peru/water.js 给湖面加背面渲染（从下往上看的水面）。在 src/peru/mood.js 按水体类型设水下雾色和能见度：高原湖蓝绿 8–12 米，亚马逊茶褐 1.5–3 米，海水青绿 10–15 米，天空也要被雾吃掉。湖底和海床补水草、石块、贝壳。",
+    "files": "src/peru/main.js, src/peru/water.js, src/peru/mood.js, src/ocean.js"
+   },
+   {
+    "title": "天气只改了左上角的字：“沙暴”时天是蓝的，冰雹几乎看不见，“海雾”里能看清远处雪山",
+    "severity": "严重",
+    "evidence": "伊卡沙丘 (-1200,1900) 朝向 1，14 点设为 dust，等数值收敛后（fog=15.8、rain=0.90）再拍 art9-3.png：蓝天白云，近处沙纹清晰，主角影子边缘锐利，远山只蒙一层偏蓝的雾，看不到飞沙。普诺 (1180,2130) 冰雹 rain=0.67，画面只有几个小白点，地面不积雹（art9-4.png）。米拉弗洛雷斯 (-2560,-200) 海雾（over 0.81），雪山和几百米外的楼都清楚，地上还有影子（art7-0.png）。代码：weather.js 第 6 行 dust 的 over 只有 .3；第 18–19 行沙粒半宽 .003 米、透明度 .25；第 23 行只乘雾密度，不改雾色，也没有作用到天空。",
+    "impact": "沙暴、冰雹、海雾是各地生存条件不同的主要表现。现在玩家只看到数值在掉，看不到原因，“不同环境不同难度”落空。",
+    "fix": "沙暴：雾色改为土黄，太阳压成暗橙圆盘，天空按同一雾量混合，能见度 30–60 米，加贴地流沙条带和大片低透明度沙幕，太阳阴影强度降到 0.2 以下。冰雹：粒子放大到 1.5–3 厘米，加落地弹跳和地面白色累积。海雾：200 米外应基本消失，去掉硬影子。改完用同一机位、五种天气并排对比验收。",
+    "files": "src/peru/weather.js, src/peru/mood.js, src/sky.js, src/peru/terrain.js"
+   },
+   {
+    "title": "冰川湖正对面的冰壁边缘是一排规则的尖三角锯齿",
+    "severity": "重要",
+    "evidence": "帕隆湖南岸 (1905,-1500) 朝向 0.2，10 点：雪天 art7-5.png、晴天 art9-6.png。冰与岩的分界是十几个大小相近的竖直尖齿，横贯整面山壁。从冰面看 (1905,-1560)，边缘还立着一排白色尖锥（art9-7.png 左上）。原因判断：冰的遮罩分辨率是地形格的两倍边长（world.js 第 19 行 CELL*2），terrain.js 第 46 行又用 smoothstep(.25,.6) 硬切，陡坡把格子的斜边拉长成齿。",
+    "impact": "这是冰川区最先看到的主景，锯齿让整座山像贴图出错。",
+    "fix": "terrain.js 里切换前先对冰遮罩做更宽的平滑，再用世界坐标噪声扰动边界（幅度约 1–2 个遮罩格）。坡度大于约 55 度时冰改为沿沟槽分布，边缘加碎冰和脏雪过渡带。冰面尖锥的朝向与大小要打散，或只留在冰裂缝区。",
+    "files": "src/peru/terrain.js, src/peru/world.js, src/peru/flora_rock.js"
+   },
+   {
+    "title": "离主角十几米以外的动物和人没有影子，像浮在地面上",
+    "severity": "重要",
+    "evidence": "纳斯卡台地，16 点，羊群按 6–36 米排开。距玩家 30.4 米的羊脚下完全没有影子（art8-2.png），12.3 米的羊有（art8-1.png）；两只的 b.y 都等于地面高度，不是悬空。原因：main.js 第 53 行 sky.setExtent 在地面时取 14，第 53–54 行把阴影中心放在玩家前方 5 米，所以只覆盖玩家周围约 ±14 米。shade.js 的远处阴影只算地形、建筑和登记过的遮挡物，不含活物。关于“错开”：主角的腿影一直连到脚底，只是很淡（art10-0.png、art9-12.png）；美洲狮后脚与影子有一小段空隙，看起来是坡面上脚没贴地（art5-6.png，此点把握一般）。",
+    "impact": "草原、沙滩、沙漠这些开阔地正是看动物的地方，中景动物全像贴上去的。走近时影子突然出现也很显眼。",
+    "fix": "便宜的做法：给 fauna 和 people 在 12–60 米内各画一片沿太阳方向拉长的软阴影贴片，与阴影贴图边缘 4 米内交叉淡化。更好的做法：加第二级 ±45 米的低分辨率级联，只收活物、车辆和近处植被。腿影过淡可在脚下补一小块接触暗斑。四足动物按前后脚各采一次地面高度来定俯仰。",
+    "files": "src/peru/main.js, src/sky.js, src/peru/fauna_body.js, src/peru/people_body.js"
+   },
+   {
+    "title": "夜里主角和行人是一团黑，路面却被照得很亮；郊外路边停的车没开灯，云还是白天的亮度",
+    "severity": "重要",
+    "evidence": "利马老城 (-1950,-520) 朝向 0.5，20 点：砖路和墙面橙黄明亮，站在路中间的鹈鹕几乎纯黑，看不出羽毛和翅膀（art7-3.png）；19 点相同（art5-16.png）。同一路口 21 点近拍，身体仍是黑块（art9-9.png）。(-1950,-520) 大道 21 点的车灯在地上形成一大片泛白的圆斑，边缘是硬弧线，斑里的人没有影子（art1-2.png）。泛美公路 (-1705,1727) 20:30 地面近黑，积云却雪白，路边停着的车没有灯光（art3-6.png）。",
+    "impact": "夜晚占一半游戏时间，玩家看不清自己的姿势、伤势和朝向。云比地面亮很多，夜景失去可信度。",
+    "fix": "common.js 的 cityLight 对竖直面乘 (.62+.38*n.y)，再叠上深色羽毛就黑掉了。给主角、动物、人物材质单独提高城市光系数，并加一点轮廓光（最近路灯方向或月光）。车灯强度 9*night 降低，锥边软化放宽，照到人时至少投一片软影。sky.js 夜间云亮度按月光重算，积云应比现在暗 3–5 倍。traffic 夜间行驶车辆必须亮灯。",
+    "files": "src/common.js, src/sky.js, src/peru/garage.js, src/peru/traffic.js, src/peru/player.js, src/peru/fauna_mat.js, src/peru/people_mat.js"
+   },
+   {
+    "title": "美洲狮和狗近看像陶土玩具：粉色猪鼻、肿块状肩腿、几乎没有毛",
+    "severity": "重要",
+    "evidence": "美洲狮 1.8 米近拍（高寒草原，10 点，art5-6.png）：鼻子是粉色圆球，黄眼配一道粗黑眉，上臂和大腿像贴上去的椭圆块，前腿像直管，身体表面光滑。狗（河谷农田 (-1900,940)，10 点，art5-5.png）：脖子与身体接成一个大包，腰上一圈等宽黑带，有猫一样的长胡须，头身比例像鼠。羊身的毛尚可，但头是没有毛的光滑棕色椭球，嘴像一片独立薄板（art5-1.png）。",
+    "impact": "狗是城市里的主要威胁，美洲狮是高原的顶级掠食者。玩家被攻击时正好近看，恐惧感变成滑稽，也直接对应用户说的“粗糙”。",
+    "fix": "fauna_quad.js 里先重做这两种：肩胛和大腿用放样曲面并入躯干，不要外加椭球；美洲狮鼻头改小、压扁、改暗粉褐，口鼻加白色唇区，去掉黑眉。狗去掉长胡须和腰带，按秘鲁街狗做 3–4 种毛色。毛感可用沿身体方向的法线与明暗条纹，加颈、腹、尾、腿后侧的毛片轮廓。每种按 2 米和 6 米两个距离验收。",
+    "files": "src/peru/fauna_quad.js, src/peru/fauna_mat.js, src/peru/fauna_geo.js"
+   },
+   {
+    "title": "昌昌古城的土丘和土墙像木雕，不像风化土坯",
+    "severity": "重要",
+    "evidence": "(-2130,-1810) 朝北，16:30 与 13:00：土丘是几层叠起来的光滑扁块，表面是规则的弧形木纹，棱线锋利（art10-0.png、art10-2.png）。从 (-2187,-1825) 高处看，土丘底边是一圈折线直接插进沙地，没有塌积过渡，外墙是大波浪竖条纹，像木板（art2-7.png）。近墙见 art9-12.png。",
+    "impact": "昌昌是世界最大的土坯城，也是这个地区唯一的地标，现在第一眼会以为是木头或岩层。",
+    "fix": "rural_places.js 的 chanchan() 与 rural_tex.js：去掉大周期弧线，改成土坯砖缝、雨水冲沟和剥落抹面三层，竖向冲沟宽度随机且上窄下宽。土丘改成带冲沟的不规则坡体，坡脚加散土和碎砖，与地形颜色混合 1–2 米。墙顶加圆钝风化。墙上补鱼、鹈鹕、海浪浮雕（这里本来就有鹈鹕纹，与主角呼应）。",
+    "files": "src/peru/rural_places.js, src/peru/rural_tex.js"
+   },
+   {
+    "title": "棚户坡彩虹台阶底部，路面与沙地互相穿插成大块锯齿碎片",
+    "severity": "重要",
+    "evidence": "(-1376,-609) 台阶脚，17:48，朝台阶看（art2-1.png）。灰色水泥地被沙土切成几块尖角三角形，中间露出一个多边形的坑，第一级台阶下沿悬空，右侧有一块深色楔形缺口，左侧井盖半埋在沙里。同一处从上往下看没有明显问题（art9-13.png）。",
+    "impact": "彩虹台阶是这片坡最抢眼的地方，玩家一定会走到这里。几何穿插是最容易被认为“没做完”的错误。",
+    "fix": "台阶与巷子的交接节点要单独出一块平台：roads_street.js / roads_struct.js 在 stair 边两端生成不小于路宽的平整休息板，并把它的高度写回地形压低范围（现在只压低约 0.12 米，陡坡处不够）。再用脚本遍历所有 stair 端点，检查路面高减地形高小于 0 的点并列出坐标。",
+    "files": "src/peru/roads_street.js, src/peru/roads_struct.js, src/peru/terrain.js"
+   },
+   {
+    "title": "马丘比丘的房子零散撒在梯田上，没有城的样子",
+    "severity": "重要",
+    "evidence": "(3302,-537) 俯瞰，9 点（art3-14.png）：几十座单间石屋各朝各的方向，隔着草地散落，多数只剩两面尖山墙，没有街巷、院落、中央广场和成排的建筑群。(3161,-741) 黄昏近景里，墙体孤零零立在梯田中间，台阶是几块斜放的薄板，上下不接（art3-15.png）。",
+    "impact": "这是全图最有名的地点，玩家心里有清楚的样子。现在认得出梯田，认不出马丘比丘，像随机撒点。",
+    "fix": "rural_places.js 的 machu 改为手工布局：中央长条广场分东西两区；农业区梯田集中在南侧，城区不铺连续梯田；房屋 3–8 间围成院落，共用墙，沿等高线成排；主阶梯贯通；补上太阳神庙的弧墙、三窗神庙和拴日石，背后的瓦伊纳比丘山形要能一眼认出。台阶做成嵌进挡墙的连续踏步。",
+    "files": "src/peru/rural_places.js, src/peru/rural_terrace.js, src/peru/rural_sites.js"
+   },
+   {
+    "title": "人脸像塑料娃娃：头发是一顶硬壳，表情空，手和毛衣也露馅",
+    "severity": "重要",
+    "evidence": "利马老城 (-1950,-520)，10 点，0.8 米近拍（art5-7.png）：黑发是带强烈白色高光点的光滑壳体，发际线是一刀切的硬边；眼睛圆睁，鼻子只是一个凸起，嘴是一条细线，脸颊有两团红晕。21 点同一路口的白发老人像戴了白色头盔（art1-2.png）。老妇人 0.7 米近拍（art5-13.png）：手掌是一整块，手指短钝，肚子在绿毛衣下折出一个硬角，毛衣上布满细网格和黑点。",
+    "impact": "主角是鸟，常在人的脚边和手边活动，近看人的机会很多。村民有衣着差别，脸却像同一只娃娃，削弱了“各地的人不同”。",
+    "fix": "people_geo.js：头发改为分束的片状轮廓，发际线用半透明渐变，头发高光降低并加各向异性条纹。脸部加眼睑厚度、鼻翼、法令纹和嘴唇体积，按年龄给 3 组脸型。people_mat.js 去掉腮红圆斑，毛衣纹理按屏幕像素密度淡出，避免细网格闪烁。手指至少分节并加长。",
+    "files": "src/peru/people_geo.js, src/peru/people_mat.js, src/peru/people_wear.js"
+   },
+   {
+    "title": "马拉斯盐田像一堆水泥箱子",
+    "severity": "一般",
+    "evidence": "(745,-220) 朝向 2.2，17:30（art8-5.png）：每格盐池是独立的直边盒子，侧壁高而平，拐角锋利，后排一格比一格高，形成方块阶梯，最高处还有单独凸起的一块。俯瞰 (724,-304)（art8-4.png）像散落的彩色瓷砖，边缘直接断在山坡上。",
+    "impact": "盐田是圣谷很有辨识度的地方，现在更像建筑工地的料箱。",
+    "fix": "rural_places.js 的 maras：相邻盐池共用一道窄而圆钝的盐土埂，埂高 0.15–0.4 米，高差交给下层挡土坡。池形沿等高线弯曲、大小不一，侧面挂盐霜和钟乳状盐溜。池里要有浅水反光，颜色从白、粉、棕过渡。外缘用散盐和湿土过渡到山坡，加引水渠和几个收盐的人。",
+    "files": "src/peru/rural_places.js, src/peru/rural_tex.js"
+   },
+   {
+    "title": "纳斯卡地画太白、太宽、边太高，站在地上像铺了条纹地毯",
+    "severity": "一般",
+    "evidence": "台地中央 16 点（art8-0.png、art8-1.png）：一条条宽约数米的白色龟裂硬壳带，两侧是凸起的深棕土埂，密集平行地铺到远处。瞭望塔俯瞰 (-730,2307)（art8-3.png）：图案是纯白配粗黑边，像印在沙上的图形，公路直接压过图案。",
+    "impact": "真正的地画是搬走表面深色石子、露出浅色地面，站在旁边几乎看不出，升空才认得。现在失去了“飞起来才看懂”的发现乐趣。",
+    "fix": "terrain.js 或对应地画绘制处：线宽缩到 0.4–1 米（大梯形除外），只比周围亮 15%–25%，颜色用浅黄褐，不用盐壳贴图。边上只留一圈稍密的深色小石子，高度不超过 10 厘米。周围地面补深色砾石层作对比。",
+    "files": "src/peru/terrain.js, src/peru/terra_tex.js, src/peru/rural_places.js"
+   },
+   {
+    "title": "陡坡草皮被拉成竖条，挡土墙是一整面竖纹平板",
+    "severity": "一般",
+    "evidence": "高寒草原 (2700,-600) 朝向 1，10 点（art4-4.png）：右侧山壁是鲜绿色竖向拉丝，与旁边岩石之间有一条笔直的分界。奥扬泰坦博桥头 (1417,-1705)，9 点（art3-9.png）：对岸房屋下是一大片没有细节的灰色竖纹板，直接插进山石里。",
+    "impact": "这些地方就在路边，靠近时能看出是贴图被拉长。鲜绿草壁也与周围枯黄草原不搭。",
+    "fix": "terrain.js：坡度超过约 45 度时草层权重降到 0，改用三向投影的岩石层，分界用高度和噪声混合。高原草色统一到枯黄范围。挡土墙改用石砌材质（PIRCA），按实际米数算贴图坐标，墙脚加落石和草丛遮住接缝。",
+    "files": "src/peru/terrain.js, src/peru/terra_tex.js, src/peru/rural_house.js, src/peru/roads_struct.js"
+   },
+   {
+    "title": "白天室内过暗，公共场所空荡",
+    "severity": "一般",
+    "evidence": "土坯屋 10 点晴天（art6-10.png）：整屋接近黑色，桌面和主角勉强可辨。对比强的东西反而是墙边过亮的橙色披挂。柠檬鱼生店 13 点饭点（art6-3.png）：大厅约一半是空地，三张桌子挤在墙角，只有两位客人，墙上几乎没有东西，像刚搬空的房间。诊所 art6-16.png 相同。吸取提示与物品重叠时也难看清。",
+    "impact": "“所有建筑可进出”已经做到，但暗和空会让玩家进两三间就不想再进。",
+    "fix": "interiors_view.js：白天按门窗面积补天光，暗屋的平均亮度下限提高约一倍，保留门口的明暗对比。interiors_types.js 按类型设最低家具密度：餐馆 6–10 张桌、饭点 60% 坐满，墙上加菜单黑板、日历、海报、风扇、电视、冰柜和吧台。诊所加候诊椅、药柜、布帘和宣传画。",
+    "files": "src/peru/interiors_view.js, src/peru/interiors_types.js, src/peru/interiors_plan.js"
+   },
+   {
+    "title": "界面文字压在亮云和墙上看不清，夜里状态条看不出还剩多少",
+    "severity": "一般",
+    "evidence": "左上日期在云上几乎消失（art1-6.png 17:42、art9-3.png 14:38、art4-10.png 10:00）。右上手记是白色手写体，压在浅色山和云上很难读，且常把最后一两个字甩到下一行，如“面包屑也归它／们。”（art1-7.png）、“等水／来。”（art5-13.png）。夜里状态条的空槽是半透明黑，与背景融为一体，只剩几根长短不一的白条，看不出满格在哪（art7-9.png、art3-6.png）。",
+    "impact": "生存游戏最常看的就是这几样。看不清时间和余量会造成误判，手记也是唯一的叙事线索。",
+    "fix": "ui_css.js：给 #top 和 #nt 加从屏幕边缘向内淡出的暗色渐变底，不用实心框。手记改用 text-wrap:balance 或把宽度从 300 调到 340，避免孤字。.vit div 加 1 像素半透明浅色描边，并把槽底改为深灰 60% 不透明，保证日夜都能看到满格。中间的动作提示同样加淡底。",
+    "files": "src/peru/ui_css.js, src/peru/ui.js"
+   },
+   {
+    "title": "店招下半截被卷帘门盒子挡住，字只露一半",
+    "severity": "小",
+    "evidence": "利马老城 (-1950,-520) 朝向 0.5（art7-3.png、art5-16.png）：红色肉店招牌 EL TORO ROJO 的字被卷帘盒切掉下半，左侧黄色招牌也只露出上半截，右侧深色招牌被屋檐压住。",
+    "impact": "老城近景的细节本来是优点，字被切掉会让人觉得是随手拼的。这类店面 (shopfront) 有一千多栋，会反复出现。",
+    "fix": "urban_parts.js 放招牌时，把底边抬到卷帘盒顶以上至少 5 厘米；空间不够就把招牌外挑到盒子前面，或缩小高度。写一个检查脚本，统计招牌矩形与卷帘盒、屋檐、阳台相交的栋数。",
+    "files": "src/peru/urban_parts.js, src/peru/urban_plan.js"
+   }
+  ],
+  "notChecked": [
+   "天空疑似有竖直接缝：伊卡沙丘 (-1200,1900) 14 点切换天气后约 40 帧，云层在画面右侧有一条笔直的竖边（art7-2.png，x≈1040）。之后自然过渡的几次没有再出现。怀疑是 sky.js 分 64 条烘焙云图时遮云量正在变化，没有确认，建议专门复查。",
+   "云雾林 (3313,327) 有一棵树看起来悬在空中（art4-3.png 右侧），但那个镜头有一部分在山体内，不能排除是机位造成的。",
+   "贝伦白天、绿洲湖边、皮萨克俯瞰、礁石水下的自由机位落进了地形、室内或水下，这几张没有当作证据。贝伦只看了夜景和船上的人，皮萨克看了街道和远处梯田。",
+   "没有录动态画面，所以闪烁、细节层级切换跳变、动物步态与脚底打滑没有验证。",
+   "没有用真实键鼠从开场玩一遍；地图、手记页、死亡页、标题页的排版也没看。",
+   "暴风雪、大风涌浪没有拍。雷暴切换后的 3.5 秒内天空仍是晴天（art10-8.png），没有等到完全过渡后在海边再拍。",
+   "全部画面用最高画质、1280×720 拍摄，没有看低画质和其他分辨率。",
+   "评审期间源码仍在被修改（06:16–06:22 有多个文件更新），个别截图可能对应稍早的版本。"
+  ]
+ },
+ "代码与存档": {
+  "overall": "骨架比预想的稳。5 个地区各跑 30 秒随机输入，没有 NaN 或越界。暂停时逻辑真停。车上、屋里、水下死亡后都能正常重生。单文件能跑，没有外链请求。\n问题集中在“状态边界”，都有脚本复现：\n- 刷新一次页面，地上被捡走的东西全部回来。\n- 死亡界面刷新，这次死亡就不算数。\n- 睡着时挨打不掉血。前三条直接掏空了“难度拉满”。\n- 被巡警网走、在救助站淡入时按 Z 睡觉，醒来后再也走不动，只能重载。\n- 存不了档时，界面照样写“已经记下了”。\n- 手机横屏没有暂停键和手记键。\n建议先修前 7 条，大多只需改几行。\n复现脚本在 C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/review/，用法是 node dev/review/eng.mjs e1.mjs 到 e7.mjs，与 shot.mjs 共用浏览器锁。",
+  "good": [
+   "暂停是真停：暂停 3 秒前后，时钟、g.time、饱食、车辆、交通、动物、行人的坐标和全部一致。只有天气计时走了约 0.017 秒，来自 weather.update(dt || 1e-4)，可忽略。",
+   "存读往返大体完整：逐字段对比，日期、钟点、钱、血、位置、喉囊、饱食、水分、体温、羽毛、伤病、手记、足迹图、天气、偷来的车、巡警火气都一致。另测贮藏箱内容、火塘燃料、6 株植物的采集记录也都保留。",
+   "车上、屋里、水下三种死法都能正确重生：p.veh、world.room、g.inside、p.under 都清干净，没有残留冻结。",
+   "老城、渔港、普诺湖、雨林、冰川各跑 30 秒随机走跳飞，玩家、镜头、车辆、动物、行人坐标全程有限，fauna.err 和 g.err 为空。",
+   "dist/peru.html 为 6.18 MB，总请求 2 个（页面和 favicon），没有外链，可正常开始游戏。",
+   "localStorage 抛异常且指针锁被拒时仍能进游戏，按住拖动可以转视角。窗口缩放、宽高为 0 再恢复、标签页隐藏再回来、WebGL 上下文丢失再恢复，都能回到正常状态。",
+   "没看到监听器泄漏：g.on 和 addEventListener 基本都在模块创建时注册一次，弹层里的监听随节点销毁（读代码结论，未做堆快照）。"
+  ],
+  "findings": [
+   {
+    "title": "被巡警网走后，在救助站淡入时按 Z 睡觉，醒来永久不能动",
+    "severity": "严重",
+    "evidence": "e4.mjs，用真实按键复现。被网住约 3 秒后到救助站，此时 p.frozen=true、wanted=0。按 Z 后 sleeping=1、fz=true。按空格醒来，再按住 W 2.5 秒只移动 0.05 米，状态为 {sleeping:0, frozen:true, ui:0, paused:false}。\n原因：survive.js 的 s.sleep() 写 s.fz = p.frozen，把过场的冻结当成原状态记下，wake() 又写回 p.frozen = s.fz。stepCaught 在 4.9 秒解冻，但之后醒来又冻上。\n进门过场的 0.15 秒里调用 sleep() 结果相同：醒后 frozen:true（这一项是脚本直接调用，手动触发窗口很窄）。",
+    "impact": "走不动，F 也没反应，还打不死，只能重载页面。窗口约 2 秒，正好是黑屏淡入、玩家最可能乱按键的时候。",
+    "fix": "s.sleep() 开头加 if (p.frozen) return。更稳的做法是把 p.frozen 改成按来源计数，例如 freeze('sleep') / unfreeze('sleep')，睡觉、门、抓捕各管各的，不再互相保存旧值。",
+    "files": "src/peru/survive.js（s.sleep、wake）；src/peru/people.js（snatch、stepCaught）；src/peru/interiors.js（go、api.step）"
+   },
+   {
+    "title": "存档后刷新，地上捡走的东西全部回来，可以无限刷",
+    "severity": "严重",
+    "evidence": "e3.mjs：在渔港把 40 米内 7 件散落物（鳀鱼、浮木、石块、绳子等）吸光，现存 0。暂停→回到开头→接着活，同一天同一地点 7 件全部又出现，而且 7 件在 taken 里都还标着“已拿走”。\n原因：main.js 的 g.load 先 g.goto（触发 items.flush，此时 taken 是空的，格子已生成），之后才 safe(k,'load')。items.load 只合并 taken，没有清掉已生成的 cells。",
+    "impact": "资源稀缺是这个游戏的核心压力。停一下、刷新一次就能把脚边的鱼、绳子、浮木全刷回来，采集和建造的难度失效。",
+    "fix": "items.load 末尾加 cells.clear(); cd = -1; cT = 0，再调用 it.flush()。更彻底的是 g.load 先给各模块 load，再 goto/flush。",
+    "files": "src/peru/items.js（it.load、recalcCells）；src/peru/main.js（g.load）"
+   },
+   {
+    "title": "睡着时 p.hurt 直接返回，挨打不掉血也不会醒",
+    "severity": "严重",
+    "evidence": "e1.mjs：睡着时调用 P.hurt(50,'dog')，血量 63.91→63.91；醒后 hurt(5) 立即扣到 58.91。\ne6.mjs：在老城睡下，让 6 个路人进入追打状态，4 秒内扫帚打中 2 次（每次 3 点），实际扣血都是 0，仍在睡，血量 100。\n原因：player.js 的 p.hurt 有 if (p.god || p.dead || p.frozen) return，而睡觉会设 p.frozen = true。",
+    "impact": "睡觉成了无敌。只有 fauna.threat()>.35 会叫醒玩家，扫帚、石头、屋里的狗、车撞（garage.struck 也走 p.hurt）都不起作用。“在哪睡、有没有窝”这个生存选择没有了代价。",
+    "fix": "p.hurt 不要用 frozen 当无敌条件，另设 p.safe，只给抓捕和进门过场用。survive 监听 hurt 事件：睡着时先 wake('danger') 再结算伤害。",
+    "files": "src/peru/player.js（p.hurt）；src/peru/survive.js（s.sleep、wake）"
+   },
+   {
+    "title": "死亡界面刷新页面，这次死亡就当没发生",
+    "severity": "重要",
+    "evidence": "e4.mjs：先 g.save()，再饿死，此时 {dead:true, gen:1, deaths:1}。刷新后点“接着活”，变成 {dead:false, hp:100, gen:1, deaths:0, 死亡手记 0 条}。\n原因：dead 事件里没有存档；刷新触发的 visibilitychange→ui.pause 又因为 S()?.dying 直接返回。reborn() 之后也不存档，点了“下一只”马上刷新，同样会回到死前（这一句是读代码的推断）。",
+    "impact": "“身体没了，下一只接着活”是这个游戏唯一的失败代价，按一次 F5 就能绕过，喉囊里的东西也全回来。",
+    "fix": "死亡时立刻存档，写入 dead 标记、掉落物、死亡手记和代数。g.load 读到该标记就直接走 reborn()。reborn() 结束后再存一次。",
+    "files": "src/peru/survive.js（dead 处理、s.reborn）；src/peru/main.js（g.save、g.load）"
+   },
+   {
+    "title": "死亡界面时钟照走，过零点会把 0 血的尸体存进存档，读档后再死一次",
+    "severity": "重要",
+    "evidence": "e3.mjs：死亡界面 paused=false，5 秒内钟点 6.387→6.470。\ne7.mjs：死后停在死亡界面过零点，存档变成 {day:2, hp:0}。刷新后点“接着活”，1.5 秒内又死：deaths=2，手记里第 1 只鹈鹕有两条死亡记录（“没躲过去，没活过第一天”和“病死了，活了 1 天”）。截图 shots/g/eng-dead0.png。",
+    "impact": "玩家死后离开一会儿再回来，代数、死因、死亡次数和手记都会错，读档就看到“又死了”。",
+    "fix": "clock() 和 g.save() 在 p.dead 时不执行，或 gameover 后让 g.hourRate = 0。g.load 遇到 hp<=0 时转到 reborn()。与上一条一起改。",
+    "files": "src/peru/main.js（clock、g.save、g.load）；src/peru/ui.js（on 'day' 里的 g.save）"
+   },
+   {
+    "title": "存档失败时，暂停页照样写“已经记下了”",
+    "severity": "重要",
+    "evidence": "e5.mjs：让 localStorage 访问抛 SecurityError，模拟沙盒 iframe。g.save() 返回 false、g.hasSave() 返回 null，暂停页仍显示“已经记下了。”，截图 shots/g/eng-sandbox-pause.png。\n原因：ui.pause 调用了 g.save() 但不看返回值。写满配额时走同一个 catch。",
+    "impact": "在禁用存储的环境里（例如嵌进沙盒页面），玩家相信存好了，点“回到开头”就丢掉全部进度，事前没有任何提示。",
+    "fix": "按 g.save() 的返回值显示不同文案，例如“这里记不住，关掉就没了”，并让“回到开头”需要二次确认。另给一个存档文本的导出和导入入口作后备。标题页启动时就探测一次存储。",
+    "files": "src/peru/ui.js（ui.pause、ui.title）；src/peru/main.js（g.save）"
+   },
+   {
+    "title": "手机横屏时“记”和“停”两个按钮在屏幕外，没有暂停也没有手记",
+    "severity": "重要",
+    "evidence": "e5.mjs，844×390 触屏：“记”的 y=-42，“停”的 y=-112，都在屏幕外；“囊”压在右上角手记文字上。截图 shots/g/eng-touch.png。\n原因：ui.js 触屏按钮用固定的 bottom 值（300、370、440），高度不足 480 就出屏。\n另外（读代码）：触屏没有瞄准、换视角、截图、转建筑的按钮，而提示仍写“F”“按住 Q”“滚轮转，B 取消”。",
+    "impact": "横屏手机不能暂停、看地图、进设置，也不能取消摆放（取消要靠“停”键）。",
+    "fix": "“囊、记、停”改成贴右上角横排，用 top 和 safe-area 定位；手记文字让开这一列。摆放时临时显示“转”“取消”。I.touch 为真时提示换成按钮名。",
+    "files": "src/peru/ui.js（触屏段、hint 文案）；src/peru/ui_css.js；src/peru/items.js（it.hint）"
+   },
+   {
+    "title": "存档漏掉脚边的东西：屋里当前这层放下的、漂在水面的都会消失",
+    "severity": "重要",
+    "evidence": "e3.mjs：进民居放下盐、网、古柯叶，地上能看到 3 件。在屋里存档、刷新、再进同一屋，地上是空的。原因是 interiors.save 只存 stash，而当前房间的东西要等 dropMine() 才进 stash；interiors.load 又把 y>5000 的散落物清掉。\ne7.mjs：海面丢 4 根浮木，水面上有 4 根，存进去 0 根，读回 0 根。原因是 items.save 过滤了 o.fall，而漂在水面的东西 fall 一直为 true。",
+    "impact": "把屋子当仓库时存一次就丢光。死在海里时掉出来的东西，读档后也没了。",
+    "fix": "interiors.save 里把当前房间的散落物按 dropMine 的格式一并写进 stash 副本，但不改现场。items.save 改成只过滤 thrown 的，漂浮物照存。",
+    "files": "src/peru/interiors.js（api.save、dropMine）；src/peru/items.js（it.save）"
+   },
+   {
+    "title": "存档里位置数据缺失时，标题页点“接着活”会卡死",
+    "severity": "一般",
+    "evidence": "e4.mjs：存档内容为 []（没有 pos）时，标题显示“第 undefined 天”。点击后抛 Cannot read properties of undefined (reading '0')，位置 main.js:28。之后 {started:false, ui:0}，标题已关，没有任何菜单。\n贮藏箱里有未知物品、伤病里有未知 id 时，ui.update 抛错 Cannot read properties of undefined (reading 'n')，位置 ui.js:53。safe() 只报一次，之后每帧都在同一处中断。\nJSON 截断的情况能正常回到新游戏。",
+    "impact": "以后改物品表、伤病表或存档格式，老玩家的界面会直接坏掉，而且看不出原因。",
+    "fix": "g.hasSave 校验 v、pos 为三个有限数、mods 是对象，不合格就当没有存档，并把原文备份到另一个 key。survive.load 过滤 ILL 里没有的 id，items.load 过滤 store、fish 里没有的物品。存档 v 加迁移函数。g.start 里包 try，失败时回标题。",
+    "files": "src/peru/main.js（g.hasSave、g.load、g.start）；src/peru/survive.js（s.load）；src/peru/items.js（it.load）"
+   },
+   {
+    "title": "重生会让时间倒流",
+    "severity": "一般",
+    "evidence": "e3.mjs：第 4 天 22:00 死亡（day+hour/24=4.917），reborn() 后变成第 4 天 06:00（4.25）。原因是 s.reborn 写死 g.hour = 6，不推进日期。",
+    "impact": "贮藏的鱼变新鲜，危机和刷新点的到期时间被延后，手记里同一天的时间前后颠倒。每次傍晚死都等于白得一个白天。",
+    "fix": "钟点已过 6 点就先 g.day++ 并 emit('day')，再把 g.hour 设为 6。这一夜里建筑的燃料、风浪损耗最好也结算一次。",
+    "files": "src/peru/survive.js（s.reborn）"
+   },
+   {
+    "title": "设置里的“上下颠倒”没有作用",
+    "severity": "一般",
+    "evidence": "e7.mjs：在真实设置面板勾选后，cam.invert=true、cam.inv=false。同样的鼠标位移，开和关的 pitch 都是 0.34。\n原因：ui.js 写的是 g.cam.invert，cam.js 的 c.move 读的是 c.inv。",
+    "impact": "习惯反转视角的玩家打开开关没有效果。",
+    "fix": "ui.js 的 applyOpt 改为 g.cam.inv = o.invert。cam.js 与旧版共用，不建议动。",
+    "files": "src/peru/ui.js（applyOpt）；对照 src/game/cam.js（c.move）"
+   },
+   {
+    "title": "截图记录条上的地名是英文内部代号",
+    "severity": "一般",
+    "evidence": "e4.mjs 按 K 后，记录条文字为“chorrillos　第1天 08:04 晴　坐标 -2520, 580　高 20”。其他地点：老城显示 centro，圣洛伦索岛显示 lorenzo，普诺显示“puno · puno”，贝伦显示“belen · belen”。world.NAME 里都有对应中文名。\n原因：snap.js 用的是旧版 map.js 的 DIST 表，查不到就显示 id。\n另外，存图失败的提示写“地点记进了跑图记录（J）”，而秘鲁版手记五个标签里没有跑图记录。",
+    "impact": "截图快捷键是用户点名要的功能，现在每张图底部都带着内部代号。",
+    "fix": "秘鲁版自己写 snap，或在 main.js 创建后覆盖 g.snap.where，用 world.NAME[districtAt]，路名只在有中文名时附加。失败提示改掉，或在手记里加一页跑图记录。",
+    "files": "src/game/snap.js（s.where、s.take）；src/peru/main.js；src/peru/ui.js（TABS）"
+   },
+   {
+    "title": "在船上存档，读回来人在海里",
+    "severity": "一般",
+    "evidence": "e6.mjs：坐在芦苇马上存档，存的是 pos [-3099, 0.56, 300]，没有“在哪辆车上”。读档后 mode='swim'，pos y=-0.5，船在旁边，提示变成“喝海水”。截图 shots/g/eng-boatload.png。\n读代码可知 p.wet、s.salt、s.boost 也没存，影响较小。自建芦苇筏的碰撞在 goto 之后才加载，站在筏上存档应当也会落水（推断，未测）。",
+    "impact": "远海或雨林河上存档，回来就泡在水里，掉羽毛、失温，还可能正好在食人鱼旁边。",
+    "fix": "g.save 记下所乘车船在 garage.save 列表里的序号和座位，garage.load 之后再 p.enter。builds 先加载，再 goto。顺便存 wet、salt、boost。",
+    "files": "src/peru/main.js（g.save、g.load）；src/peru/garage.js（save、load）"
+   },
+   {
+    "title": "首次打开要等 20 秒以上，进度条在“预热”处停约 12 秒不动",
+    "severity": "一般",
+    "evidence": "e1.mjs 新浏览器环境打开 dist/peru.html：总计 20.96 秒，其中着色器编译 12.24 秒，进度条停在 94%。物品模块 2.62 秒，植被 1.04 秒。\n同一环境第二次载入（开发页）为 6.99 秒，编译 2.29 秒。其他几次首载为 22 到 28 秒。\n测试时机器上可能有另一个浏览器在跑，绝对值会偏高，但冷热差距明确。",
+    "impact": "第一次来的玩家看到进度条卡在快满处十几秒，容易以为死机关掉。",
+    "fix": "预热阶段轮询 renderer.info.programs 里已就绪的数量来推进度条，并换文案。先只编译出生点可见的材质，室内、列车、远处生态区的材质进游戏后分批编译。查一下 items 模块为什么要 2.6 秒。",
+    "files": "src/peru/main.js（预热段）；src/peru/items.js"
+   },
+   {
+    "title": "拿不到指针锁时，每次拖动转视角都会同时啄一下",
+    "severity": "一般",
+    "evidence": "读代码：input.js 的 mousedown 在 I.locked || I.drag 时设 fireP=1；mousemove 在 drag 模式要求按住左键或右键才转视角。所以左键拖会啄，右键拖会进入瞄准。e6.mjs 已确认指针锁被拒后走的是这条路，拖动能转视角（yaw 1.51→2.23）。啄人的后果没有单独实测。",
+    "impact": "在不给指针锁的嵌入页面里，在人堆中转个头就可能啄到人，招来追打和巡警。",
+    "fix": "drag 模式下，左键按下时先不啄，松开时若位移小于 4 像素且不到 0.25 秒才算一次啄。最好第一次进入该模式时提示“按住拖动看四周”。",
+    "files": "src/game/input.js（mousedown、mousemove）"
+   },
+   {
+    "title": "毛线帽吐掉以后仍然算戴着",
+    "severity": "小",
+    "evidence": "e7.mjs：戴上 chullo 后 s.hat='chullo'。把帽子吐掉，喉囊为空，s.hat 仍是 'chullo'。env() 里保暖系数继续乘 1.12。",
+    "impact": "一顶帽子可以戴上再拿去换东西，保暖永久保留到死。",
+    "fix": "it.remove、it.spit、it.dropAll 之后检查：喉囊里已没有 s.hat 这种物品就清成 null。或者戴上时从喉囊移走，摘下时放回。",
+    "files": "src/peru/items.js（it.eat、it.remove、it.spit）；src/peru/survive.js（env）"
+   }
+  ],
+  "notChecked": [
+   "没有真人连续玩几小时，内存增长和显存泄漏没做堆快照，只读了代码。",
+   "真实 claude.ai 沙盒没有测（要求不联网），只模拟了 localStorage 抛异常和指针锁被拒。",
+   "标签页隐藏用伪造的 document.hidden 事件测试，没有真正切换标签页；声音在后台是否静音没有听。",
+   "手柄输入、真实手机和 iOS Safari、Firefox 没有测；触屏只看了 844×390 一种尺寸，没有实际操作摇杆。",
+   "火车车顶、行驶中的公交上存档，自建筏上存档，以及睡着时被真实车辆撞，都没有逐一实测。",
+   "fauna_ai、traffic_rail、roads、urban、rural 等生成类文件只搜了关键点，没有逐行读完。",
+   "画面、建筑精细度、风俗差异、难度曲线不在本角度内，没有评价。",
+   "加载耗时是在可能有其他评审同时占用浏览器和显卡时测的，绝对值偏高。"
+  ]
+ },
+ "性能与内存": {
+  "overall": "结论：q2、1920x1080、RTX 4060 Laptop 上，稳态 60 帧已经达标，问题集中在“第一次”的卡顿、自动降分辨率机制和内存体量。\n\n**稳态**\n- 我在 GPU 空闲时测了 15 个机位（14 个地点加一个老城航拍机位）的白天和夜里。CPU 与 GPU 串行相加的整帧中位是 10.1–16.6 ms，p90 是 13–21 ms。\n- 其中 GPU 5–9 ms，CPU 3.3–8.2 ms。正常运行时两者并行，不会相加。\n- 真实玩家流程（peru.html 不加 ?test）在米拉弗洛雷斯、老城、Barranco、Pisac、雨林各跑 12–30 秒，帧间隔中位 16.7 ms，p99 17 ms，分辨率没有下降。\n\n**连续飞行（4 条航线，25 m/s，各约 60 秒）**\n- 超过 33 ms 的帧：利马海岸 8 帧（最大 121 ms）、河谷 1 帧（79 ms）、雨林 3 帧（37 ms）、沙漠 0 帧。\n\n**内存**\n- 没有泄漏。10 分钟巡回前后做 GC，堆加缓冲从 656 MB 到 717 MB；另一次连走 4 圈，几何数停在 518–520。\n- “1461 MB”是还没回收的瞬时峰值，我测到的最高是 1589 MB。\n\n**优先做三件事**\n1. 预热漏掉的 shader：首次进城冻结约 1 秒，首次进屋 0.3 秒。\n2. 重写自动降分辨率：CPU 慢时白降到 852 像素宽，之后要约 7 分钟才升回来。\n3. 释放几何的 CPU 副本并压缩贴图数组。\n\n**测量口径**\n- 前半段有其他评审占用 GPU，那批数据已作废；引用的帧时间都来自 nvidia-smi 0–12% 时的重测。\n- 原始输出在 dev/review/q_*.txt 和 out5.txt；out3.txt 前半段是旧读数，不可用。",
+  "good": [
+   "稳态达标。串行整帧中位（白天/夜里，ms）：老城 13.8/13.8，老城航拍 14.8/14.7，米拉弗洛雷斯 15.1/16.2，Barranco 16.6/15.7，拉维多利亚 16.2/15.3，棚户坡 14.0/13.4，渔港 15.0/14.9，Huanchaco 14.7/12.3，绿洲 11.3/12.3，Pisac 13.9/13.9，Ollantaytambo 12.0/12.5，普诺 15.8/15.2，马丘比丘 10.1/12.9，雨林长屋 12.8/11.4，Belén 13.5/14.2（dev/review/q_p2.txt）。",
+   "没有内存泄漏。纹理数一直是 106，巡回中着色器程序数一直是 91，4 圈后几何数稳定在 518–520，在场景外又没 dispose 的几何只有 1 个（0.4 MB）。",
+   "分块加载的逐帧限时基本有效。沙漠航线 8999 帧里没有一帧超过 33 ms，CPU p99 是 9.4 ms。",
+   "除首次进屋外，进出室内很轻。室内构建 9–74 ms，其余几处进屋最慢帧 25–57 ms，出屋 13–25 ms，只有米拉弗洛雷斯出屋有一帧 80 ms。",
+   "模块逻辑很省。逐个停掉 people、traffic、fauna、items、survive 等的 step 和 update，差值大多在 1 ms 以内，接近测量噪声。",
+   "q0、q1 能正常启动和运行。看过的老城、雨林截图（q0 另看了 Pisac）里没有缺贴图、黑块或错位，构图和 q2 一致（shots/review/perf-sheet.jpg）。"
+  ],
+  "findings": [
+   {
+    "title": "首次进城冻结约 1 秒，首次进屋冻结 0.3 秒：预热漏编了约 10 个 shader",
+    "severity": "重要",
+    "evidence": "冷启动、关闭 shader 磁盘缓存（dev/review/q_p7.txt）：出生后第一次到老城，新 link 7 个程序，最慢帧 1005 ms，其中 getProgramInfoLog 同步等待 891 ms。第一次进屋新 link 4 个，最慢帧 322 ms，等待 169 ms。\n漏掉的程序（q_p12.txt）：flora-depth、peruPeopleDepth、peopleProps 的深度材质、urban-decal、peru-road-wire（两个变体），以及室内的 2 个 MeshBasicMaterial 和 1 个 MeshDepthMaterial。\n原因：main.js 第 57 行的 compileAsync 只覆盖出生点场景里已有的材质，不编阴影深度材质；城市贴花、电线和室内材质当时还没有进场景。\n利马海岸航线 73 m 处也因 1 个新程序卡了 48–55 ms。",
+    "impact": "玩家第一次飞进利马、第一次推门，正是最想留下印象的时刻，画面会定住。首次游玩或显卡驱动更新后必现。",
+    "fix": "src/peru/main.js 预热段：\n1. 在 compileAsync 之前，把 urban 的 decal、roads 的 wire、室内材质各挂一个极小的隐藏三角形进场景一起编译。\n2. 用 64x64 目标对老城和一间室内各真实渲染一帧，让 customDepthMaterial 在加载画面里编完。\n3. 查清 road-wire 为什么会出两个变体，合并成一个。\n预估：首次进城最慢帧从约 1000 ms 降到 60 ms 以内，首次进屋降到 100 ms 以内；加载时间约增加 1 秒，这些编译本来就要付。",
+    "files": "src/peru/main.js, src/peru/urban_mat.js, src/peru/roads_mat.js, src/peru/interiors_view.js"
+   },
+   {
+    "title": "自动降分辨率不分 CPU 和 GPU 瓶颈，会白白降到 852 像素宽，之后约 7 分钟才能恢复",
+    "severity": "重要",
+    "evidence": "真实流程里给每帧人为加 24 ms CPU 负担（q_p8.txt）：画布 15 秒内 1920→1632→1387→1179→1002→852，帧间隔始终约 33 ms，没有任何改善。\n撤掉负担后帧率立刻回到 16.7 ms，但 40 秒后画布仍是 852。\n代码（main.js 末尾 loop）：每降一次 need 乘 1.8，从 260 帧涨到 4913 帧，60 帧下每升一级要 82 秒，升 5 级约 410 秒，而且 need 从不回落。判断写的是 scale>.5，但乘 .85 后实际会到 0.44。\n分辨率本身也不是有效手段：缩到 0.75 倍，GPU 时间只少 11–20%（q_p6.txt），即 0.9–1.6 ms。",
+    "impact": "后台程序、杀毒扫描或系统卡几秒，玩家就会糊好几分钟，而且帧率并没有变好。",
+    "fix": "src/peru/main.js 的 loop：\n1. 用已有的 cost 或 EXT_disjoint_timer_query_webgl2 区分瓶颈，只有 GPU 时间超过约 14 ms 才降分辨率。\n2. 降一级后观察 1 秒，若帧时间改善不到 8%，就退回并停用这条路。\n3. need 上限设为 600 帧，稳定 30 秒后重置为 260；下限用 Math.max(.6, scale*.85)。\n4. GPU 真不够时，先减 MSAA 和阴影，再减分辨率。\n预估：误降不再发生，恢复时间从约 410 秒降到 50 秒以内。",
+    "files": "src/peru/main.js"
+   },
+   {
+    "title": "内存查清：不是泄漏，但常驻 650–910 MB、峰值 1.3–1.6 GB，大头是几何的 CPU 副本",
+    "severity": "重要",
+    "evidence": "CDP Runtime.getHeapUsage（GC 后）：出生点 JS 堆 156 MB 加 ArrayBuffer 498 MB，老城 186 加 725 MB。\n10 分钟巡回（q_p13.txt）：各分钟峰值 1086–1589 MB，结束后 GC 回到 717 MB。\n按代码位置统计仍存活的 TypedArray（out3.txt 后半段），米拉弗洛雷斯：\n- urban_geo.js:47 共 215 MB，在出生的荒岛上也有 135 MB，来自 3400 m 远景级\n- roads_kit 约 72 MB\n- ocean.js:282 共 48 MB\n- fauna_body 47 MB，veh_batch 40 MB，people_body 27 MB\n注意：页面里的 performance.memory 在我的测试中一直停在 698，分配 100 MB 也不变，是缓存值，不能用来判断。",
+    "impact": "8 GB 内存的机器和浏览器多标签时，有崩溃或整页重载的风险。大块垃圾回收也会带来偶发长帧。",
+    "fix": "1. 静态几何上传后释放 CPU 数组：在 urban_geo.js build、roads_kit.js 的 geo() 里给 attribute 加 onUpload(() => { this.array = null })。含门扇的 q=0 级要保留 position 和 normal，因为 swing() 会改它们；包围球已在 build 时算好。\n2. urban 顶点现在是 36 字节，position 改成 Int16 归一化加格子缩放，可再省 6 字节。\n预估：城里常驻减少约 250 MB，峰值降到 1 GB 左右。释放前请全局搜一遍谁还在读 geometry.attributes.*.array。",
+    "files": "src/peru/urban_geo.js, src/peru/urban.js, src/peru/roads_kit.js, src/peru/roads.js"
+   },
+   {
+    "title": "显存占用约 2.5 GB，其中 1.27 GB 是未压缩的贴图数组",
+    "severity": "重要",
+    "evidence": "q_p14.txt 按尺寸估算，纹理合计 1538 MB。成对的 RGBA8 带 mipmap 数组：1024²×16 层 2×85 MB，×18 层 2×96 MB，×21 层 2×112 MB，×25 层 2×133 MB，512²×57 层 2×76 MB，1024×384×65 层 2×130 MB（树木公告板）。阴影图 4096² 另占 64 MB。\nnvidia-smi：单开本游戏时总占用 3.2–3.5 GB，空载 0.75 GB。",
+    "impact": "目标机 8 GB 没问题。4 GB 独显和核显会触发显存换页，表现为转头时随机卡顿。这一点是推断，没有实机验证。",
+    "fix": "1. 公告板数组（flora_mat.js:53）1024×384 减到 512×192，远景看不出来，省约 195 MB。\n2. 地形、道路、城市、乡土四组的法线数组单独降到 512，反照率保留 1024，省约 320 MB。\n3. 四组里重复的混凝土、泥土、砖合并共用。\n预估：前两项合计省约 500 MB。改完要用近景截图对比墙面和路面的清晰度。",
+    "files": "src/peru/flora_mat.js, src/peru/terra_tex.js, src/peru/roads_mat.js, src/peru/urban_tex.js, src/peru/rural_tex.js"
+   },
+   {
+    "title": "首次启动 20–22 秒，一半时间在等 shader 编译，而且进度条停在 94%",
+    "severity": "重要",
+    "evidence": "q_p7.txt：total 21391 ms。times 的标签错了一格：say(t) 把上一阶段的耗时记在新标签下，所以“好了 11092”其实是预热阶段，“潮水带来些东西 3130”其实是种植被。\n启动期共 link 190 个程序，getProgramInfoLog 同步等待合计约 6.4 秒（植被 2.2 秒、预热 1.3 秒、乡土 1.2 秒、天空 0.7 秒）。\n主线程最长单次阻塞 3110 ms，其次 1908 ms 和 1271 ms，期间加载动画也会停住。",
+    "impact": "第一次打开的人会看到进度条在 94% 停 11 秒，容易以为卡死。",
+    "fix": "1. main.js：进入预热就先显示标题页，编译在标题页后台继续，“睁开眼”按钮等编译完再亮。\n2. 烘焙贴图用的一次性 shader（flora_tex、rural_tex、terra_tex、sky 的 Pass）先全部 linkProgram，再统一等结果，让驱动并行编译。\n3. 预热阶段按已完成程序数更新进度条。\n4. 修正 times 的错位，免得以后按错的数字优化。\n预估：看到标题的时间从约 21 秒降到约 10 秒，总时长减少 3–4 秒（后者是估计）。",
+    "files": "src/peru/main.js, src/sky.js, src/peru/flora_tex.js, src/peru/rural_tex.js, src/peru/terra_tex.js"
+   },
+   {
+    "title": "读档、死后重生和传送时，画面同步冻结 0.9–2 秒",
+    "severity": "一般",
+    "evidence": "10 分钟巡回每 15 秒 goto 一次，每分钟最大帧 860–1993 ms（q_p13.txt）。goto 对每个模块同步调用 flush，stream.flush 用 step(50) 一直循环到队列清空，中间不让出主线程。",
+    "impact": "“接着活”和每次死亡重生都会定住 1–2 秒，声音和淡入也会卡住。难度高、死亡频繁时特别明显。",
+    "fix": "main.js 的 g.goto 改成异步版本：先把 g.fade 压到 0，每帧给各模块约 12 ms 预算推进，近处（约 120 m）建好就淡入，远级继续后台建。stream.js 增加 flushAsync(x,z,ms)。测试用的同步 flush 保留。\n预估：最长单帧从约 1–2 秒降到 30 ms 以内，黑场约 1 秒。",
+    "files": "src/peru/main.js, src/peru/stream.js, src/peru/survive.js"
+   },
+   {
+    "title": "飞行时的掉帧主要来自渲染阶段首次上传几何，单帧 20–40 ms",
+    "severity": "一般",
+    "evidence": "q_p4.txt、q_p10.txt：\n- 雨林到 Belén 段：39.3 ms（render 34.2），复测 42.5 ms（render 37.9），其中两次 bufferData 各 10 和 11 ms，数据只有 0.8 和 1.1 MB；另一帧 25.1 ms 里有一次 13 ms。\n- 利马段 CPU 超过 12 ms 的帧，451 帧首因是 render。\n构建按时间切片了，但多个格子的顶点会在同一帧首次绘制时一起上传。",
+    "impact": "60 Hz 下每次就是丢 1–2 帧，飞过 Belén 和利马时能感到一顿。",
+    "fix": "1. stream.js 的 done()：新格子先进待上传队列，每帧最多放行约 0.5 MB 或 1 个大格，再设 visible。\n2. rural 的高脚屋单格几何拆成不超过 0.4 MB。\n3. 交错成单个 InterleavedBuffer，减少每格 5–7 次 bufferData。\n预估：雨林段最大帧从约 40 ms 降到 20 ms 左右。bufferData 为什么这么慢没有完全查清，可能是 D3D11 端分配，先做第 1 条再复测。",
+    "files": "src/peru/stream.js, src/peru/rural.js, src/peru/rural_stilt.js"
+   },
+   {
+    "title": "夜灯与楼影窗口每移动 96 m 重算一次，单帧 10–16 ms",
+    "severity": "一般",
+    "evidence": "雨林航线 96 m 处一帧 shade 15.9 ms，首轮（GPU 有人占用）也出现 13.8 ms，Belén 段 9.8 ms。雨林航线 CPU 超过 12 ms 的帧里 7 帧首因是 shade（q_p4.txt、q_p10.txt）。\n代码：shade.js 的 shift() 在一帧里查全部楼、跑所有 blockers（flora 的林冠合并加排序）、收集灯光、重建几何，再执行 near(NN) 全量 10 条。",
+    "impact": "25 m/s 飞行时约每 4 秒一次，叠加其他模块就会超过 16.6 ms。",
+    "fix": "src/peru/shade.js：把 shift 拆成生成器，分 4–6 帧做，顺序是高度、楼、blockers、灯、near 分条，全部完成后再一次性切换 uCityRect 和贴图；现有的双缓冲 N[] 和 L[] 正好可用。flora 的 blockers 按 96 m 格缓存多边形，不要每次重算。\n预估：峰值从 10–16 ms 降到每帧 3 ms 以内。",
+    "files": "src/peru/shade.js, src/peru/flora.js"
+   },
+   {
+    "title": "植被公告板每飞 16 m 整体重拼并排序，单帧 5–8 ms",
+    "severity": "一般",
+    "evidence": "河谷、雨林、沙漠航线都出现 flora.upd 单帧 4.5–7.8 ms，而均值只有 0.39–0.44 ms（q_p4.txt）。河谷航线 CPU 超过 12 ms 的 34 帧里，11 帧首因是它。\n代码：flora.js 的 rebuildImp 遍历全部 T.list，再由 near2back 对几千个实例做带比较函数的 sort 并整块复制。",
+    "impact": "飞行时每秒约 1.5 次小抖动，单独不掉帧，和格子上传撞在一起就会丢帧。",
+    "fix": "src/peru/flora.js：\n1. near2back 改成按距离分 64 桶的计数排序，去掉比较函数和整块复制。\n2. rebuildImp 写进第二个缓冲，分 3 帧填完再切换。\n预估：峰值从 5–8 ms 降到 2 ms 左右。",
+    "files": "src/peru/flora.js"
+   },
+   {
+    "title": "进城后头几帧车辆几何现做，单帧 9–23 ms",
+    "severity": "一般",
+    "evidence": "利马航线起步 1–13 m 内 garage.upd 为 23.1、13.5 ms，复测为 20.4、18.0、13.2、9.2 ms，途中 177 m 处 11.4 ms、1336 m 处 7.6 ms（q_p4.txt、q_p10.txt）。\nveh_batch.js 的 tick(2.2) 只在每步之前看时间，fleet.info() 显示单步最长 7.6 ms，收尾的 K.geo() 和 addGeometry 也算在同一步里。",
+    "impact": "刚到街上、车流出现时画面会抖一下。",
+    "fix": "src/peru/veh_batch.js：fin() 拆成两步（生成几何、写入 BatchedMesh），中间 yield；各车型 gen() 在大循环里多加 yield。main.js 预热时把 COMMON 里 6 种常见车的近级模型用 fleet.now 建好，每种估计几十毫秒，可放进加载画面。\n预估：峰值降到 5 ms 以内。",
+    "files": "src/peru/veh_batch.js, src/peru/veh_types.js, src/peru/garage.js"
+   },
+   {
+    "title": "没有画质选项，档位只靠显卡名猜",
+    "severity": "一般",
+    "evidence": "src/peru/ui.js 第 37 行的 setPage 只有声音、音乐、转头速度、字号、上下颠倒。main.js：quality 只有网址参数 ?q= 能改；显卡名匹配 Intel HD/UHD/Iris 给 1，触屏设备或软件渲染给 0，其余一律是 2。按这个正则，AMD 核显、Intel Arc 核显和老独显都会拿到最高档（4096 阴影、4 倍 MSAA、约 1.5 GB 纹理）。",
+    "impact": "核显和老笔记本的玩家只能忍受卡顿，不会知道有 ?q=1。",
+    "fix": "1. ui.js 的 setPage 加“画质 低/中/高”，存进 opts，改动后提示重新载入，main.js 启动时读取。\n2. 首次启动预热后用真实帧测 1 秒 GPU 时间，超过 14 ms 自动建议降档。\n3. 正则补上 AMD Radeon Graphics（无型号的核显）和 Intel Arc 核显。",
+    "files": "src/peru/ui.js, src/peru/main.js"
+   },
+   {
+    "title": "q0、q1 只给 GPU 减负，CPU 几乎没降，q0 仍开 4 倍 MSAA",
+    "severity": "一般",
+    "evidence": "q_p9a.txt、q_p9b.txt 对比 q2（老城，取较稳的 10 分位）：CPU q2 5.0、q1 5.4、q0 5.3 ms；GPU 7.3、5.7、5.0 ms；批次 379、344、310。启动时间 q0 19.9 秒，q1 21.0 秒，和 q2 一样慢。\npost.js 第 8 行 samples: 4 写死，与 quality 无关。",
+    "impact": "低档要服务的机器通常 CPU 也弱、显存也小，现在的低档帮不到它们，启动还可能更久。",
+    "fix": "1. post.js：createPost 接收 quality，q0 用 samples 0 加一次 FXAA，q1 用 2。在 q2 上关 MSAA 实测省 6–13% GPU。\n2. q0 把 roads 的最细级合并成单个网格，urban 可见半径减到 1200 m，目标是批次降到 180 以下。\n3. q0 的人、车、动物实例上限减半。\n预估：q0 的 CPU 降 30–40%，这是按批次比例估的，需复测。",
+    "files": "src/post.js, src/peru/main.js, src/peru/roads.js, src/peru/urban.js"
+   },
+   {
+    "title": "最贵的几项已经量出：太阳阴影、植被、道路、后期、天空",
+    "severity": "小",
+    "evidence": "GPU 空闲时交替开关，取配对差（q_p6.txt、q_p11.txt），占整帧 GPU 的比例，老城 GPU 约 8 ms：\n- 太阳阴影：城里 12–15%（约 1.1 ms，42–53 批，51–63 万三角），Pisac 7%\n- 后期整链 13–14%\n- 植被 4–13%\n- 道路 1–15%（老城最高，89–131 批）\n- 天空更新 11–14%（约 0.8 ms）\n- 海面更新：老城 9%（约 0.7 ms），那里看不到海\n- MSAA 6–13%\n- urban：关掉后 GPU 反而多 1–9%，因为它挡住了后面的东西\n首轮有人占用 GPU 时出现过 roads 60%、terrain 58%，是冷频假象，不要引用。",
+    "impact": "稳态已达标，这些是给以后加内容腾空间用的，不必现在大改。",
+    "fix": "按收益排序：\n1. 阴影：静态建筑和植被的阴影隔帧更新，或 q2 用 3072，省约 0.5 ms。\n2. sky.js：云层和环境图更新改成隔 2–3 帧轮流做，省约 0.4 ms。\n3. water.js 的 update：镜头离海超过约 600 m 且低于 40 m 时停掉 FFT，内陆省约 0.7 ms。\n4. 道路最细级的 surf、prop、wire 按 80 m 合并，少约 50 批。",
+    "files": "src/sky.js, src/peru/water.js, src/peru/roads.js, src/peru/main.js"
+   },
+   {
+    "title": "几处预留过大的缓冲和用完没丢的数组，合计约 150 MB",
+    "severity": "小",
+    "evidence": "q_p14.txt、out3.txt、out5.txt：\n- 动物 BatchedMesh 预留 101 万顶点，实际用 23.6 万，约 47 MB 里空着约 36 MB\n- 车辆预留 56 万顶点，实际 15.1 万，约 36 MB 里空着约 26 MB\n- ocean.js:282 的 hmData 和 out 共 48 MB，2048² 的 Uint16×4 上传后不再需要，占 32 MB\n- flora_field.js 建完网格后仍留着 P、N、A、C、I 普通数组，约 37 MB\n- 高度图纹理建了两份（terrain.js 的 tHgt 和 shade.js 的 tHL），多 11 MB 显存",
+    "impact": "不影响帧率，但都是白占。",
+    "fix": "1. fauna_body.js、veh_batch.js：初始容量改为 30 万和 20 万，保留现有的 1.4 倍扩容，或在预热时一次扩好，避免飞行中扩容整块重传。\n2. ocean.js：hmTex 上传后用 onUpdate 把 image.data 置空，只留 hmData。\n3. flora_field.js：geometry 建好后执行 chunks.clear()。\n4. shade.js：直接用 terrain.uniforms.tHgt；它要线性过滤，可共用同一 Source 再建一个 Texture。\n预估：内存省约 130 MB，显存省约 70 MB。动物近级模型是按需加的，跑遍全图后的最大用量我没测，定容量前要先测。",
+    "files": "src/peru/fauna_body.js, src/peru/veh_batch.js, src/ocean.js, src/peru/flora_field.js, src/peru/shade.js"
+   }
+  ],
+  "notChecked": [
+   "只在 1920x1080、无头 Chrome 上测。没测 1440p、窗口模式和电池供电；0.75 倍分辨率只省 11–20%，据此推测 1440p 压力不大，但没有实测。",
+   "没在核显、4 GB 独显、手机或 AMD 显卡上跑，相关判断来自代码和显存估算。",
+   "飞行航线是用脚本直接摆位置（离地约 32 m、25 m/s），不是真实键鼠操作；开车、乘船、火车和贴地奔跑没测。",
+   "没测 GPU 真的过载时降分辨率的表现，只测了 CPU 过载。刷新率高于 60 Hz 时，17.4–23 ms 的帧既不降也不升，这是读代码得出的，没有复现。",
+   "雨、雷暴、浓雾、节庆人群、鸟群聚集等重负载场景没有单独测稳态帧时间，只看过一次老城雨天，没有新编译。",
+   "显存 2.5 GB 是 nvidia-smi 总量减空载值，纹理 1.5 GB 是按尺寸估算，不是驱动给出的精确分配。",
+   "10 分钟巡回靠传送和小范围移动完成，没有连续玩几小时，更长时间的内存走势不清楚。巡回前 6 分钟左右可能有其他程序在用 GPU，所以那段的帧数只作参考。"
+  ]
+ }
+}
