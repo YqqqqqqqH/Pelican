@@ -8,7 +8,9 @@
   - [x] 地形、水、阴影、世界层
   - [ ] 街道 roads / 城市建筑 urban / 山地雨林聚落与遗迹 rural / 植被 flora（工作流一）
   - [ ] 人 / 动物 / 载具 / 生存玩法与界面（工作流二）
-  - [ ] 主程序整合 src/peru/main.js、回归、性能、独立评审、更新网页
+  - [x] 主程序 src/peru/main.js（模块清单 modules.js，缺的模块自动跳过）、玩家 player.js、天气与季节 weather.js、生存核心 survive.js、采集/合成/建造 items.js + items_def.js、界面与手记 ui*.js。页面 `peru.html`；测试 `MOD=items,survive,ui bash dev/g.sh 前缀 "表达式"…`（shots/g/），生存数值 `bash dev/psurv.sh`
+  - [ ] 整合、回归、性能、独立评审、更新网页
+  - 工作流一的运行号 wf_c692d70e-7d4（中断时用 resumeFromRunId 续跑）；工作流二按 CONTRACT.md 末尾“玩法模块契约”写 people / fauna / garage+traffic / interiors+sound
 
 ---
 

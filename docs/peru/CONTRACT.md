@@ -32,3 +32,25 @@ node 里也能建 world：见 dev/pworld.mjs。
 
 ## 写法
 中文注释，只写不明显的事。代码紧凑但可读。模块可拆多个文件，文件名以模块名开头。只写自己名下的文件；不提交 git。资料在 docs/peru/{ARCH,ECO,LIFE}.md，按章节号挑着读，不要整篇读进来。
+
+
+# 玩法模块契约（src/peru/main.js 装配）
+
+`main.js` 建好 g，按 `modules.js` 的顺序 `g[id] = await make(g)`。模块形状（都可选）：
+`init()` 全部模块建好后；`step(dt,I)` 逻辑步（暂停时不跑，睡觉时 g.hourRate=14 只是钟快）；`update(dt,camera,pos)` 渲染步；`flush(x,z)` 传送后同步就位；`use()` 按 F，处理了返回 true；`hint()`→{k:'F',t:'做什么'}；`save()/load(d)`。
+已有：g.{scene,camera,renderer,quality,world,terrain,shade,water,ocean,sky,mood,weather,phys,eff,fx,player,cam,I,snap,items,survive,ui,hour,day,money,vehicles,lamps,flash,on,emit,addMoney,goto,save}。先读 main.js、survive.js、items.js 的对外部分。
+
+## 谁要提供什么（别人会用 `?.` 调）
+- people（people*.js，createPeople）：`list[]` 近处实例化的人 {x,y,z,yaw,h,role,district,gone}；`hit(x,y,z,r,dmg,kind,dx,dz)`→被打中的对象或 null（kind: peck/poop/throw/veh/bite）；`fireAt(x,z)`→0..1 炊火暖度；`use/hint`（换东西、乞食、听故事）；`wanted` 0..3 巡警火气，`wantedAdd(n)`；emit('say',{ped,text})；第一次撞见风俗 `g.survive.note('custom',key,一句短话)`。
+- fauna（fauna*.js，createFauna）：`list[]`；`hit(...)` 同上；`threat()`→0..1 正被盯上的程度（>.35 会惊醒玩家）；`huddle(x,z)`→0..1 挤进群里取暖；`flock(x,z)`→附近同类鸟数；`catchFish(x,y,z,r)`→捕到鱼的物品 id 或 null（可见鱼群；水面以下也行）；`anger(kind,x,z)`；第一次看清物种 `g.survive.note('species',key,一句短话)`；伤玩家用 `g.player.hurt(d,src,nx,nz)`，附带 `g.survive.ail('cut'|'infect'|'spine'|'worm'…,v)`；偷窝、毁建筑用 `g.items.hitBuild(b,d,'原因')`，被火塘（g.items.near 里 plan.fire && on）与易拉罐绳（plan.scare，半径 plan.r）吓退。
+- garage（garage.js，createGarage）：玩家能开的车船；`g.vehicles` 里的对象由 g.phys 推进；进出用 player.enter/exit（见 src/game/garage.js 与 player.js）。
+- traffic（traffic*.js，createTraffic）：路上与水上的交通、火车、停靠点；`hit(...)` 同上；按 world.path/edges 行驶，按地区换车型与密度。
+- interiors（interiors*.js，createInteriors）：所有 b.door 都能进；室内放在 y>5000；`near()`、`peck()`、`doorPos()`（存档用门口坐标）；world.room 设法见 world.js；玩家 g.inside。
+- sound（sound*.js，createSound）：全部 WebAudio 合成；`ui(name)`（open close ok move note craft）；`setVol(主,乐)`；`setHidden(b)`；按地区、天气、昼夜混环境声；听事件总线。
+
+## 事件
+splash plunge land landfly takeoff bonk hurt dead gameover reborn crash eat ate drink gulp spit pick fish peck peckhit throwhit poop splat craft plan ghost built ruined stolen note ill healed crisis{id,c,on} weather{type,zone} thunder day hour district sleep wake money say hint start saved pause。
+
+## 检查
+`MOD=people,items,survive bash dev/g.sh 前缀 "G.look(x,z,yaw,{h:小时,cy:镜头yaw,cp:俯仰,n:帧数})" "(G.run(秒),…)"` → shots/g/前缀.jpg。G.run 只跑逻辑；拍图前再 `G.frame(.016)` 几次。不带 MOD 装全部。每条表达式只留必要的，一次命令控制在一分钟左右；整机最多两个浏览器，会自动排队。
+语气：世界不解释自己。手记和对白短、具体、有地方味，不出现数值、任务、箭头、出戏的玩笑。
