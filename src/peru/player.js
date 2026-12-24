@@ -2,11 +2,11 @@
 // 玩家：走、跑、跳、飞、游、潜、骑车、驾驶、翻滚。只管运动与姿态；攻击与喉囊在 combat.js。
 import * as THREE from 'three'; import { U, clamp, lerp, smooth, damp } from '../common.js'; import { createPelBody } from '../game/pelbody.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), G = 9.81, TAU = Math.PI * 2; export const wrapA = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-export const WHO = { bailey: { name: '贝利', palette: null, fly: 1, swim: 1, dive: 1, ride: 1.12, pouch: 6 }, lulu: { name: '露露', palette: 'brown', fly: .96, swim: 1.35, dive: 1.3, ride: 1, pouch: 9 } };
+export const WHO = { bailey: { name: '贝利', palette: 'thagus', fly: 1, swim: 1, dive: 1, ride: 1.12, pouch: 6 }, lulu: { name: '露露', palette: 'brown', fly: .96, swim: 1.35, dive: 1.3, ride: 1, pouch: 9 } };
 // 骑姿：把车上的把手、脚踏位置换算成鹈鹕局部坐标（腿短够不着时，顺着方向伸到头）
 function rideOf(S, st) { const g = S.grips[0], f = S.pedals[0]; let y = f.y - st.y + .595 - .72, z = f.z - st.z + .26; const l = Math.hypot(y, z), m = Math.min(1, .5 / l); return { fx: Math.abs(f.x), fy: .72 + y * m, fz: z * m, gx: Math.abs(g.x) - .235, gy: g.y - st.y + .595 - .822, gz: g.z - st.z + .26 - .618, p: S.pitch || 0 }; }
 export function createPlayer(g) {
-  const { world: W, quality } = g, bodies = {}, mkBody = w => bodies[w] ??= (() => { const b = createPelBody({ quality, palette: WHO[w].palette }); b.group.visible = false; b.group.rotation.order = 'YXZ'; g.scene.add(b.group); return b; })();
+  const { world: W, quality } = g, bodies = {}, mkBody = w => bodies[w] ??= (() => { const b = createPelBody({ quality, palette: WHO[w].palette, low: .115 }); b.group.visible = false; b.group.rotation.order = 'YXZ'; g.scene.add(b.group); return b; })();
   const p = { who: 'bailey', pos: V(560, 2.4, 300), vel: V(), yaw: 0, mode: 'foot', hp: 100, stamina: 100, air: 100, veh: null, seat: 0, fly: { v: 0, gam: 0, bank: 0, flap: 0, phase: 0, flare: 0 }, onGround: true, airT: 0, tumbleT: 0, spinA: 0, wet: 0, landT: 9, under: 0, crouch: 0, god: false, invis: 0, speed: 0, kind: 'road', jaw: 0, fill: 0, weight: 0, attack: 0, suck: 0, kick: 0, headYaw: 0, headPitch: 0, talk: 0, frozen: false, aim: 0, dead: false, hurtT: 0, comboFly: 0, bikeCrank: 0, accel: V(), swimY: 0, glideT: 0, size: 1, flyK: 1, gliding: false, travel: 0, peepOK: true, skim: 0, scoop: 0 };
   p.bodies = bodies; p.body = mkBody('bailey'); p.body.group.visible = true; const a = { accel: V() }, vPrev = V(), t1 = V(), t2 = V(), t3 = V(), col = { x: 0, y: 0, z: 0 }; let look = 0, lookT = 2;
   p.setWho = w => { if (p.who === w && bodies[w]) return; const o = p.body; p.who = w; p.body = mkBody(w); o.group.visible = false; p.body.group.visible = true; g.emit('who', { who: w }); };

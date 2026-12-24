@@ -73,6 +73,16 @@ const BROWN = { plume(f, x, y, z, c) { if (f >= 63 && f < 64) { const cr = smoot
     if (f >= 23.2 && f < 63) { const u = (f - 23.2) / 39, back = smooth(-.012, .012, y), hi = smooth(.80, .97, u); const a = [lerp(.94, .30, back), lerp(.93, .125, back), lerp(.90, .075, back)], b = [1.0, .93, .66]; return a.map((v, i) => lerp(lerp([.40, .35, .31][i], v, smooth(.02, .16, u)), b[i], hi)); }
     const v = f < 24 ? (y > 0 ? 1.12 : .74) : 1; const st = .82 + .36 * ((Math.sin(x * 310 + z * 90) * .5 + .5)); return [.235 * v * st, .195 * v * st, .165 * v * st]; },
   wing: t => t[0] > .5 ? [t[0] * .27, t[1] * .225, t[2] * .19] : [t[0] * .75, t[1] * .68, t[2] * .6] };
+BROWN.pouch = [.34, .15, .07]; BROWN.skin = [.50, .44, .40]; BROWN.leg = [.085, .075, .07]; BROWN.web = [.13, .115, .105];
+// palette 'thagus'：秘鲁鹈鹕繁殖羽。深灰褐身体、银白翼板、奶黄头、黑褐后颈带白边、蓝喉囊、红嘴尖、淡灰眼、橄榄脚
+const m3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), over = c => c.map((v, i) => v / [.86, .84, .80][i]);
+const THAGUS = { plume(f, x, y, z) { const st = .72 + .56 * (Math.sin(x * 260 + z * 70) * .5 + .5);
+    if (f >= 63 && f < 64) return over(m3([.80, .74, .56], [.86, .70, .36], smooth(.004, .03, y) * smooth(-.05, .03, z)));
+    if (f >= 23.2 && f < 63) { const u = (f - 23.2) / 39, a = Math.atan2(y, Math.abs(x)), dark = [.045, .021, .016], side = [.74, .70, .58]; let c = m3(dark, side, smooth(.62, .30, a) * smooth(-.75, -.45, a)); c = m3(c, [.13, .10, .085], smooth(-.55, -.95, a) * .9); c = m3([.075, .064, .055].map(v => v * st), c, smooth(.03, .22, u)); return over(m3(c, [.82, .74, .50], smooth(.86, .97, u))); }
+    if (f < 24) { const low = smooth(.02, -.06, y); return over(m3([.105, .092, .080].map(v => v * st), m3([.060, .052, .046], [.34, .32, .29], smooth(.62, .98, st - .3)), low)); }
+    return over([.085 * st, .075 * st, .066 * st]); },
+  wing: (t, w) => { const v = t[0] / .85; if (w.tail !== undefined) return [.17 * v, .165 * v, .16 * v]; if (t[0] <= .5) return w.sec ? [.045 * v + .012, .042 * v + .011, .04 * v + .01] : t; if (w.alula !== undefined) return [.10, .09, .08]; if (w.under) return w.c < .3 ? [.13 * v, .115 * v, .10 * v] : [.30 * v, .285 * v, .265 * v]; if (w.kind) return [.52 * v, .51 * v, .47 * v]; return w.c > .9 ? [.40 * v, .395 * v, .375 * v] : w.c > .15 ? [.62 * v, .61 * v, .57 * v] : [.26 * v, .24 * v, .21 * v]; },
+  pouch: [.035, .115, .20], skin: [1, 1, 1], leg: [.20, .185, .068], web: [.15, .14, .062], bill: true, key: '-t' };
 export function createPelican({ quality = 2, palette = null } = {}) {
   const R = rng(20261), rr = (a, b) => a + (b - a) * R();
   const group = new THREE.Group(); group.name = 'pelican';
@@ -111,6 +121,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
   const ARM = [[HUM, .043, .031], [FORE, .031, .021], [HAND, .022, .007]];
   for (let k = 0; k < 2; k++) ARM.forEach(([L, r0, r1], j) => tube([-.4, -.2, 0, .25, .5, .75, 1, 1.03, 1.05].map(u => { const r = u < 0 ? r0 * Math.sqrt(1 - (u / .42) ** 2) : lerp(r0, r1, Math.min(u, 1)) * (u > 1 ? (1.06 - u) * 16 : 1); return { f: F_ARM + k * 3 + j, z: u < 0 ? u * r0 * 2.4 : u * L, w: r, hu: r * .9, hd: r * .9 }; }), 14, white));
   const skinGeo = new THREE.BufferGeometry();
+  if (palette === 'thagus') for (let i = 0; i < sk.f.length; i++) { const f = sk.f[i], x = sk.p[i * 3], y = sk.p[i * 3 + 1], z = sk.p[i * 3 + 2]; let c = [.06, .053, .047]; if (f >= 63 && f < 64) c = m3([.55, .49, .33], [.055, .045, .045], smooth(-.12, -.06, bareFace(x, y, z))); else if (f >= 23.2) { const p = THAGUS.plume(f, x, y, z); c = p.map((v, k) => v * .62 * [.86, .84, .80][k]); } for (let k = 0; k < 3; k++) sk.c[i * 3 + k] = c[k]; }
   skinGeo.setAttribute('position', new THREE.Float32BufferAttribute(sk.p, 3)); skinGeo.setAttribute('normal', new THREE.Float32BufferAttribute(sk.n, 3));
   skinGeo.setAttribute('aFrame', new THREE.Float32BufferAttribute(sk.f, 1)); skinGeo.setAttribute('color', new THREE.Float32BufferAttribute(sk.c, 3)); skinGeo.setIndex(sk.i);
   const FRAME_V = s => { s.uniforms.uFrames = UP.uFrames; s.uniforms.uAir = UP.uAir; s.uniforms.uPhase = UP.uPhase; s.uniforms.uYoung = UP.uYoung;
@@ -168,7 +179,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
   for (let k = 0; k < 2; k++) ARM.forEach(([L, r0, r1], j) => { const n = Math.round([620, 760, 420][j] * dens); for (let i = 0; i < n; i++) { // 翼臂：细密小覆羽裹住前缘
     const u = lerp(j ? -.10 : 0, 1.015, (i + R()) / n), a = i * 2.39996, r = u < 0 ? r0 * Math.sqrt(Math.max(.1, 1 - (u / .105) ** 2)) : lerp(r0, r1, u); P0.set(r * Math.cos(a), r * .9 * Math.sin(a), u * L); N0.set(Math.cos(a), Math.sin(a), 0);
     const ln = lerp(.040, .024, (j + u) / 3) * rr(.85, 1.2), v = rr(.93, 1.03); plume(F_ARM + k * 3 + j, P0, N0, V(.9, rr(-.12, .12), .42).normalize(), ln, ln * .62, rr(.10, .22), .4, [.86 * v, .845 * v, .815 * v], 2, .5); } });
-  const PAL = palette === 'brown' ? BROWN : null; if (PAL) for (let i = 0; i < pl.f.length; i++) { const c = PAL.plume(pl.f[i], pl.p[i * 3], pl.p[i * 3 + 1], pl.p[i * 3 + 2]); for (let k = 0; k < 3; k++) pl.c[i * 3 + k] *= c[k]; }
+  const PAL = palette === 'brown' ? BROWN : palette === 'thagus' ? THAGUS : null, TH = PAL === THAGUS, KY = TH ? '-t' : ''; if (PAL) for (let i = 0; i < pl.f.length; i++) { const c = PAL.plume(pl.f[i], pl.p[i * 3], pl.p[i * 3 + 1], pl.p[i * 3 + 2]); for (let k = 0; k < 3; k++) pl.c[i * 3 + k] *= c[k]; }
   const plGeo = new THREE.BufferGeometry();
   plGeo.setAttribute('position', new THREE.Float32BufferAttribute(pl.p, 3)); plGeo.setAttribute('normal', new THREE.Float32BufferAttribute(pl.n, 3)); plGeo.setAttribute('fuv', new THREE.Float32BufferAttribute(pl.uv, 2));
   plGeo.setAttribute('aFrame', new THREE.Float32BufferAttribute(pl.f, 1)); plGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(pl.d, 2)); plGeo.setAttribute('color', new THREE.Float32BufferAttribute(pl.c, 3)); plGeo.setIndex(pl.i);
@@ -219,7 +230,7 @@ export function createPelican({ quality = 2, palette = null } = {}) {
   const nTail = 22; for (let i = 0; i < nTail; i++) { const v = rr(.95, 1.02); add({ tail: (i / (nTail - 1)) * 2 - 1, kind: 1, len: lerp(.215, .165, Math.abs((i / (nTail - 1)) * 2 - 1)), wid: .046, tint: [.84 * v, .825 * v, .79 * v], bend: .012, side: i < nTail / 2 ? 1 : -1 }); }
   const wg = new THREE.BufferGeometry(); { const p = [], n = [], uv = [], ix = [], sx = 4, sz = 9; for (let k = 0; k <= sz; k++) for (let j = 0; j <= sx; j++) { const x = j / sx * 2 - 1, z = k / sz; p.push(x * .5, 0, z); n.push(0, 1, 0); uv.push(x, z); if (k && j) { const q = k * (sx + 1) + j; ix.push(q - sx - 2, q - 1, q - sx - 1, q - sx - 1, q - 1, q); } }
     wg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); wg.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); wg.setAttribute('fuv', new THREE.Float32BufferAttribute(uv, 2)); wg.setIndex(ix); }
-  if (PAL) for (const w of WING) w.tint = PAL.wing(w.tint);
+  if (PAL) for (const w of WING) w.tint = PAL.wing(w.tint, w);
   const NW = WING.length, aA = new Float32Array(NW * 4), aT = new Float32Array(NW * 3), aB = new THREE.InstancedBufferAttribute(new Float32Array(NW), 1);
   WING.forEach((w, i) => { w.i = i; aA.set([R(), w.kind, w.side, w.pri !== undefined ? 1 : w.sec ? .6 : .25], i * 4); aT.set(w.tint, i * 3); aB.array[i] = w.bend; });
   wg.setAttribute('aInfo', new THREE.InstancedBufferAttribute(aA, 4)); wg.setAttribute('aTint', new THREE.InstancedBufferAttribute(aT, 3)); wg.setAttribute('aBend', aB); aB.setUsage(THREE.DynamicDrawUsage);
@@ -266,15 +277,15 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     const a = v * Math.PI * 2, w = Math.max(billW(u), .0008), th = lerp(.0165, .0050, Math.pow(u, .75)), ridge = Math.exp(-((Math.cos(a) * w / .0055) ** 2)) * lerp(.0035, .0028, u);
     const s = Math.sin(a), hook = u > .93 ? ((u - .93) / .07) : 0; let y = billY(u) + (s > 0 ? s * th * .75 + ridge * smooth(0, .4, s) : s * .0026) - hook * hook * .013 * (1);
     let c = mix3([.46, .49, .56], [.60, .56, .52], smooth(.1, .7, u)); c = mix3(c, [.74, .33, .27], smooth(.55, .98, Math.abs(Math.cos(a))) * .62); c = mix3(c, [.80, .60, .28], Math.exp(-((Math.cos(a) * w / .006) ** 2)) * .22 * (s > 0 ? 1 : 0));
-    c = mix3([.80, .50, .36], c, smooth(0, .13, u)); c = mix3(c, [.72, .10, .05], smooth(.925, .955, u)); return [Math.cos(a) * w, y, .056 + u * (BL + .014), ...c]; }), atmosphere(horn(), hornHook, 'horn'));
+    c = mix3([.80, .50, .36], c, smooth(0, .13, u)); if (TH) { c = mix3([.72, .63, .42], [.66, .50, .33], smooth(.2, .75, u)); c = mix3(c, [.52, .06, .035], smooth(.50, .86, u + .12 * Math.abs(Math.cos(a))) * .92); c = mix3([.05, .04, .035], mix3([.80, .56, .16], c, smooth(.05, .16, u)), smooth(.005, .045, u)); c = mix3(c, [.75, .52, .16], smooth(.95, .975, u)); } else c = mix3(c, [.72, .10, .05], smooth(.925, .955, u)); return [Math.cos(a) * w, y, .056 + u * (BL + .014), ...c]; }), atmosphere(horn(), hornHook, 'horn'));
   upper.castShadow = upper.receiveShadow = true; head.add(upper);
   // 眼
   const eyeMat = atmosphere(new THREE.MeshPhysicalMaterial({ roughness: .06, clearcoat: 1, clearcoatRoughness: .02, color: 0xffffff }), s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vE = normalize(position);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <color_fragment>', `float er = acos(clamp(vE.x, -1., 1.)); float an = atan(vE.y, vE.z);
-      vec3 iris = mix(vec3(.20,.035,.012), vec3(.42,.12,.03), vnoise(vec2(an * 9., er * 8.))); diffuseColor.rgb = mix(vec3(.004), iris, smoothstep(.50,.56,er)); diffuseColor.rgb *= 1. - smoothstep(.92, 1.12, er) * .95;`); }, 'eye');
+      vec3 iris = mix(${TH ? 'vec3(.30,.34,.36), vec3(.52,.55,.54)' : 'vec3(.20,.035,.012), vec3(.42,.12,.03)'}, vnoise(vec2(an * 9., er * 8.))); diffuseColor.rgb = mix(vec3(.004), iris, smoothstep(.50,.56,er)); diffuseColor.rgb *= 1. - smoothstep(.92, 1.12, er) * .95;`); }, 'eye' + KY);
   const eyes = [], lids = []; for (const side of [1, -1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.0088, 28, 20), eyeMat); e.position.set(side * .0268, .0125, .021); e.rotation.set(0, side > 0 ? -.20 : Math.PI + .20, .12); head.add(e); eyes.push(e);
-    const skinM = atmosphere(new THREE.MeshStandardMaterial({ color: new THREE.Color(.80, .43, .27), roughness: .55 }), null, 'lid');
+    const skinM = atmosphere(new THREE.MeshStandardMaterial({ color: TH ? new THREE.Color(.10, .095, .10) : new THREE.Color(.80, .43, .27), roughness: .55 }), null, 'lid');
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.0086, .0019, 10, 28), skinM); ring.position.set(side * .0302, .0125, .0218); ring.rotation.y = Math.PI / 2 - side * .20; head.add(ring);
     const lid = new THREE.Mesh(new THREE.SphereGeometry(.0094, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), skinM); lid.position.copy(e.position); head.add(lid); lids.push(lid); }
   // 下喙 + 喉囊：下颌组绕颌关节张开
@@ -284,17 +295,17 @@ export function createPelican({ quality = 2, palette = null } = {}) {
   const pouchMat = atmosphere(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.93, .53, .075), roughness: .46, clearcoat: .25, clearcoatRoughness: .5, side: THREE.DoubleSide }), s => { s.uniforms.uFillV = UP.uFillV;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPv; attribute vec2 auv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPv = auv;'); translucent(s, .12, .85, '.6');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPv; uniform float uFillV;')
-      .replace('vec3(1.,.93,.80)', 'vec3(1.,.56,.15)').replace('#include <color_fragment>', `
+      .replace('vec3(1.,.93,.80)', TH ? 'vec3(.30,.55,.72)' : 'vec3(1.,.56,.15)').replace('#include <color_fragment>', `
         float c0 = abs(vPv.y - .5) * 2.; vec2 q = vec2(vPv.x * 5., vPv.y * 2.6); vec2 wq = q + vec2(vnoise(q * 3.), vnoise(q * 3. + 9.)) * .45;
         float r1 = 1. - abs(vnoise(wq * vec2(2.4, 1.5)) * 2. - 1.), r2 = 1. - abs(vnoise(wq * vec2(5.5, 4.) + 17.) * 2. - 1.); float vein = smoothstep(.93, 1., r1) * .7 + smoothstep(.95, 1., r2) * .35; float ve = 0.;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.27,.09), smoothstep(.45, .0, vPv.x) * .30 + smoothstep(.72,1.,c0) * .30 + (vnoise(q * 1.7 + 3.) - .5) * .22);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62,.12,.05), vein * .38);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${TH ? 'vec3(.012,.045,.10)' : 'vec3(.86,.27,.09)'}, smoothstep(.45, .0, vPv.x) * .30 + smoothstep(.72,1.,c0) * .30 + (vnoise(q * 1.7 + 3.) - .5) * .22);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${TH ? 'vec3(.015,.03,.07), max(vein * .5, smoothstep(.35, .9, sin(vPv.y * 58. + vnoise(q * 2.) * 3.)) * .42)' : 'vec3(.62,.12,.05), vein * .38'});
         vTransCol *= mix(1. - .45 * smoothstep(.45, 1., c0), mix(.30, 1., smoothstep(.05, .62, c0)) * (1. - .55 * smoothstep(.72, 1., c0)), uFillV); vTransCol.gb *= mix(vec2(1.), mix(vec2(.62, .4), vec2(1.), smoothstep(.0, .6, c0)), uFillV);`)
-      .replace('#include <normal_fragment_maps>', `float wr = vnoise(vec2(vPv.x * 16., c0 * 60.)) - .5; normal = normalize(normal + vec3(wr, -wr, 0.) * .16 * (1. - .7 * uFillV));`); }, 'pouch');
-  UP.uFillV = { value: 0 }; if (PAL) { pouchMat.color.setRGB(.34, .15, .07); skinMat.color.setRGB(.50, .44, .40); }
+      .replace('#include <normal_fragment_maps>', `float wr = vnoise(vec2(vPv.x * 16., c0 * 60.)) - .5; normal = normalize(normal + vec3(wr, -wr, 0.) * .16 * (1. - .7 * uFillV));`); }, 'pouch' + KY);
+  UP.uFillV = { value: 0 }; if (PAL) { pouchMat.color.setRGB(...PAL.pouch); skinMat.color.setRGB(...PAL.skin); }
   const pouch = new THREE.Mesh(pouchG, pouchMat); pouch.frustumCulled = false; pouch.castShadow = true; head.add(pouch);
   const RU = 40, RV = 8, ramG = new THREE.BufferGeometry(), rp = new Float32Array(2 * (RU + 1) * (RV + 1) * 3), rc = new Float32Array(rp.length), ruv = new Float32Array(2 * (RU + 1) * (RV + 1) * 2);
-  { const ix = []; for (let s = 0; s < 2; s++) for (let i = 0; i <= RU; i++) for (let j = 0; j <= RV; j++) { const k = s * (RU + 1) * (RV + 1) + i * (RV + 1) + j, u = i / RU; const c = mix3(mix3([.80, .40, .22], [.50, .36, .33], smooth(.05, .4, u)), [.76, .40, .28], smooth(.6, 1, u)); rc.set(c, k * 3); ruv.set([u, j / RV], k * 2); if (i && j) { const m = k - RV - 1; s ? ix.push(m - 1, k - 1, m, m, k - 1, k) : ix.push(m - 1, m, k - 1, m, k, k - 1); } } ramG.setIndex(ix); }
+  { const ix = []; for (let s = 0; s < 2; s++) for (let i = 0; i <= RU; i++) for (let j = 0; j <= RV; j++) { const k = s * (RU + 1) * (RV + 1) + i * (RV + 1) + j, u = i / RU; const c = mix3(mix3([.80, .40, .22], [.50, .36, .33], smooth(.05, .4, u)), [.76, .40, .28], smooth(.6, 1, u)); if (TH) { const q = mix3([.62, .50, .30], [.50, .07, .04], smooth(.4, .9, u)); c[0] = q[0]; c[1] = q[1]; c[2] = q[2]; } rc.set(c, k * 3); ruv.set([u, j / RV], k * 2); if (i && j) { const m = k - RV - 1; s ? ix.push(m - 1, k - 1, m, m, k - 1, k) : ix.push(m - 1, m, k - 1, m, k, k - 1); } } ramG.setIndex(ix); }
   const rpA = new THREE.BufferAttribute(rp, 3); rpA.setUsage(THREE.DynamicDrawUsage); ramG.setAttribute('position', rpA); ramG.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(rp.length), 3)); ramG.setAttribute('color', new THREE.BufferAttribute(rc, 3)); ramG.setAttribute('auv', new THREE.BufferAttribute(ruv, 2));
   const ramus = new THREE.Mesh(ramG, upper.material); ramus.frustumCulled = false; ramus.castShadow = ramus.receiveShadow = true; head.add(ramus);
   const HANGN = 9, hang = [], hangV = []; for (let i = 0; i < HANGN; i++) { hang.push(V(0, -.02, 0)); hangV.push(V()); }
@@ -305,14 +316,14 @@ export function createPelican({ quality = 2, palette = null } = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;\nfloat scales(vec3 p){ vec2 q = vec2(atan(p.x, p.z + 1e-5) * 2.2, p.y * 210.); q = p.y * 210. == 0. ? p.xz * 260. : q; q.x += mod(floor(q.y), 2.) * .5; vec2 f = fract(q) - .5; return smoothstep(.5, .33, max(abs(f.x), abs(f.y))); }')
       .replace('#include <color_fragment>', '#include <color_fragment>\n float sc = scales(vL); float scf = clamp(1.4 - fwidth(vL.y) * 260., 0., 1.); diffuseColor.rgb *= mix(1., .84 + .18 * sc, scf);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + vec3(dFdx(sc), dFdy(sc), 0.) * -.18 * scf);'); }, 'leg');
-  const LC = PAL ? [.085, .075, .07] : [.84, .235, .03];
+  const LC = PAL ? PAL.leg : [.84, .235, .03];
   const lathe = (pts, seg = 14, c = LC) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const shank = [], tarsus = [], feet = [];
   function footGeo(side) { // 全蹼足：四趾由蹼相连。+Z 向前，原点在踩踏中心
     const toes = [[-.56, .086], [-.12, .108], [.32, .100], [1.42, .052]].map(([a, l]) => [a * side * -1, l]); const heel = [0, .010, -.034];
     const NA = 48, NRr = 14, p = [], c = [], ix = [], a0 = toes[0][0], a1 = toes[3][0]; const lay = (sg) => { const base = p.length / 3; for (let i = 0; i <= NA; i++) { const f = i / NA, a = lerp(a0, a1, f); let k = 0; while (k < 2 && (a - toes[k + 1][0]) * Math.sign(a1 - a0) > 0) k++; const u = clamp((a - toes[k][0]) / (toes[k + 1][0] - toes[k][0]), 0, 1), len = lerp(toes[k][1], toes[k + 1][1], u) * (1 - .17 * Math.sin(Math.PI * u) - (k === 2 ? .2 : 0) * Math.sin(Math.PI * u)); const bone = Math.exp(-Math.pow(Math.min(u, 1 - u) * (toes[k + 1][0] - toes[k][0]) / .075, 2));
         for (let j = 0; j <= NRr; j++) { const r = j / NRr, th = bone * lerp(.0135, .0056, Math.sqrt(r)) * (r > .93 ? .75 : 1) + .0009, kn = 1 + .16 * bone * Math.max(0, Math.sin(r * 15)); const y = sg > 0 ? th * kn + .0015 + (1 - r) ** 3 * .008 : 0; p.push(Math.sin(a) * len * r + heel[0], y, Math.cos(a) * len * r + heel[2]);
-          const web = 1 - bone; const claw = bone > .75 && r > .92 ? 1 : 0; let q = mix3(LC, PAL ? [.13, .115, .105] : [.88, .32, .06], web * .7); q = mix3(q, [.10, .08, .07], claw); c.push(...q); if (i && j) { const m = base + i * (NRr + 1) + j, n = m - NRr - 1; (sg * side < 0) ? ix.push(n - 1, m - 1, n, n, m - 1, m) : ix.push(n - 1, n, m - 1, n, m, m - 1); } } } }; lay(1); lay(-1);
+          const web = 1 - bone; const claw = bone > .75 && r > .92 ? 1 : 0; let q = mix3(LC, PAL ? PAL.web : [.88, .32, .06], web * .7); q = mix3(q, [.10, .08, .07], claw); c.push(...q); if (i && j) { const m = base + i * (NRr + 1) + j, n = m - NRr - 1; (sg * side < 0) ? ix.push(n - 1, m - 1, n, n, m - 1, m) : ix.push(n - 1, n, m - 1, n, m, m - 1); } } } }; lay(1); lay(-1);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
   for (const side of [1, -1]) {
     const a = new THREE.Mesh(lathe([[.0115, 0], [.0105, .04], [.0098, .08], [.0125, .105], [.0155, .118], [.0135, .130], [0, .136]].map(([r, y]) => [r * 1.28, y - .118])), legMat);

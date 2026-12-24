@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { createPelican } from '../pelican.js'; import { clamp, lerp, smooth, damp } from '../common.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 export const STAND = .215; // 站立时脚底在鹈鹕局部坐标里的高度（骨盆 .72，腿长 .52，留一点屈膝）
-export function createPelBody({ quality = 2, palette = null } = {}) {
+export function createPelBody({ quality = 2, palette = null, low = 0 } = {}) { // low：站姿压低多少米（鹈鹕腿短）
   const pel = createPelican({ quality, palette }), group = new THREE.Group(), rot = new THREE.Group(); group.add(rot); rot.add(pel.group); group.name = 'pelbody';
   const s = { headOff: V(), gripOff: V(), footPos: [V(), V()], footRot: [0, 0], upLocal: V(0, 1, 0), accel: V() }, w = { walk: 1, fly: 0, swim: 0, sit: 0, bike: 0, tumble: 0 }; // 各姿态权重，互相淡入淡出
   let ph = 0, t = 0, amp = 0, bob = 0; const q = new THREE.Quaternion(), qi = new THREE.Quaternion(), up = V(), F = V();
@@ -28,7 +28,7 @@ export function createPelBody({ quality = 2, palette = null } = {}) {
     s.flight = w.fly; s.spread = Math.max(a.spread ?? 0, 0) * (1 - w.sit); s.flapAmp = a.flap || 0; s.flapPhase = a.flapPhase || 0; s.load = a.load ?? w.fly * .45; s.tailFan = Math.max(w.fly * .5, a.flare || 0, a.spread || 0); s.speed = Math.min(v, 22); s.crouch = w.sit * .15 + (a.crouch || 0) * .5; s.stand = 0;
     s.headYaw = a.headYaw || 0; s.headPitch = (a.headPitch || 0) + (a.attack || 0) * .35 + w.fly * .06; s.headRoll = 0; s.jaw = Math.max(a.jaw || 0, a.suck || 0); s.fill = a.fill || 0; s.fishKick = a.kick || 0; s.wet = a.wet || 0; s.scoop = a.scoop || 0; s.squint = a.suck ? .5 : 0; s.steer = a.steer || 0; s.sway = 0;
     if (a.bikeState && w.bike > .01) { const b = a.bikeState; for (const k of ['crankAngle', 'steer', 'crouch', 'sway', 'stand', 'side']) if (b[k] !== undefined) s[k] = b[k]; s.lift = b.lift || 0; s.spread = b.spread || 0; s.flapAmp = b.flapAmp || 0; s.flapPhase = b.flapPhase || 0; s.flight = b.flight || 0; s.load = b.load || 0; s.scoop = b.scoop || 0; }
-    s.young = a.young || 0; if (s.young) { s.lift -= .15 * s.young * (w.walk + w.swim * .3); s.bodyRoll *= 1 + 1.6 * s.young; }
+    if (low) s.lift -= low * w.walk; s.young = a.young || 0; if (s.young) { s.lift -= .15 * s.young * (w.walk + w.swim * .3); s.bodyRoll *= 1 + 1.6 * s.young; }
     // 整体姿态：俯仰绕身体中心
     const tilt = (a.pitch || 0), bank = (a.bank || 0), roll = a.roll || 0, cy = lerp(.72 - STAND, .72, w.bike); rot.rotation.set(tilt + roll, 0, bank, 'YXZ'); rot.position.set(0, cy, 0); pel.group.position.set(0, -(lerp(.72, .72, w.bike)), -.08 * (1 - w.bike)); if (w.bike > .5) { rot.position.set(0, .72, 0); pel.group.position.set(0, -.72, 0); }
     if (w.sit > .01) pel.group.position.y = lerp(pel.group.position.y, -.72, w.sit);
