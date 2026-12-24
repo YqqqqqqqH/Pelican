@@ -1,3 +1,17 @@
+# 2026-12-24 起：秘鲁版（正在做，先读这里）
+
+方向见 [docs/peru/DESIGN.md](docs/peru/DESIGN.md)，接口见 [docs/peru/CONTRACT.md](docs/peru/CONTRACT.md)，资料 docs/peru/{ARCH,ECO,LIFE}.md。
+- 离线烘焙：`node tools/world/terrain.mjs`（约 25 秒，出 tools/world/out/*.f32，不进库）→ `build.mjs` 聚落布局 → `roads.mjs` 公路、路基、覆盖图，打包成 `src/peru/data.js`（进库，约 3.3 MB，平时不用重烘）。
+- 运行时在 `src/peru/`。预览页 `world.html`，截图 `bash dev/w.sh`。服务器 `node dev/server.mjs`（5178）。
+- 旧“进化版”仍在 game.html + src/game/，已发布的网页在新版完成前保持旧版。
+- 进度：见本节末尾的清单。
+  - [x] 地形、水、阴影、世界层
+  - [ ] 街道 roads / 城市建筑 urban / 山地雨林聚落与遗迹 rural / 植被 flora（工作流一）
+  - [ ] 人 / 动物 / 载具 / 生存玩法与界面（工作流二）
+  - [ ] 主程序整合 src/peru/main.js、回归、性能、独立评审、更新网页
+
+---
+
 # 交接（每个阶段更新；收到"继续"先读这里）
 
 **目标**：在《离地速度》（src/*.js，index.html）基础上做鹈鹕版开放世界《喙湾》（src/game/*，game.html）。用户原话："极限的意思是发挥你的全部实力，充分展现你作为游戏开发者的想象力。按照你对'世界'的理解，在已实现部分的基础上，实现一款鹈鹕版本的GTA6。"

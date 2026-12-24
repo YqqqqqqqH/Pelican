@@ -22,18 +22,24 @@ export const U = {
   uCityOn:    { value: 0 },
   tCity:      { value: null },                              // 俯视夜间照度（街灯+霓虹），RGB 线性
   tShade:     { value: null },                              // 俯视楼影：R=此处低于该高度即在影中，G=遮挡距离
+  tFar:       { value: null },                              // 大地形自遮挡：R=低于该高度在影中，G=遮挡距离
+  uFarRect:   { value: new THREE.Vector4(0, 0, 1, 1) },
+  uFarOn:     { value: 0 },
+  uFogBase:   { value: 0 },                                 // 雾层基准海拔
+  uFogAir:    { value: 0 },                                 // 不随高度衰减的空气散射（高山的空气透视）
   uDynN:      { value: 0 },                                 // 动态小灯（车灯、警灯），最多 6 盏
   uDynP:      { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },        // xyz, 半径
   uDynC:      { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },        // 颜色*强度
   uDynD:      { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, -1)) }, // 方向, cos半角；w=-1 为点光
 };
-{ const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; U.tCity.value = t; U.tShade.value = t; }
+{ const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; U.tCity.value = t; U.tShade.value = t; U.tFar.value = t; }
 
 // 楼影 cityShade(p) 与夜间照度 cityLight(p, n)。自写 ShaderMaterial 也可直接拼接使用（需要 U 里的 uniform）
 export const GLSL_CITY = /* glsl */`
-uniform sampler2D tCity, tShade; uniform vec4 uCityRect; uniform float uCityOn; uniform int uDynN; uniform vec4 uDynP[6], uDynD[6]; uniform vec3 uDynC[6];
-float cityShade(vec3 p){ if (uCityOn < .5) return 1.; vec2 u = (p.xz + uSunDir.xz * 1.2 - uCityRect.xy) * uCityRect.zw; if (any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) return 1.;
-  vec2 e = uCityRect.zw * .6; float s = 0.; for (int i = 0; i < 4; i++) { vec2 h = textureLod(tShade, u + vec2(i < 2 ? -e.x : e.x, (i & 1) == 0 ? -e.y : e.y), 0.).rg; float w = .25 + h.g * .012; s += smoothstep(-w, w, p.y + uSunDir.y * 1.2 - h.r); } return s * .25; }
+uniform sampler2D tCity, tShade, tFar; uniform vec4 uCityRect, uFarRect; uniform float uCityOn, uFarOn; uniform int uDynN; uniform vec4 uDynP[6], uDynD[6]; uniform vec3 uDynC[6];
+float farShade(vec3 p){ if (uFarOn < .5) return 1.; vec2 u = (p.xz + uSunDir.xz * 3. - uFarRect.xy) * uFarRect.zw; if (any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) return 1.; vec2 h = textureLod(tFar, u, 0.).rg; float w = 1.2 + h.g * .012; return smoothstep(-w, w, p.y + uSunDir.y * 3. - h.r); }
+float cityShade(vec3 p){ float f = farShade(p); if (uCityOn < .5 || f <= 0.) return f; vec2 u = (p.xz + uSunDir.xz * 1.2 - uCityRect.xy) * uCityRect.zw; if (any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) return f;
+  vec2 e = uCityRect.zw * .6; float s = 0.; for (int i = 0; i < 4; i++) { vec2 h = textureLod(tShade, u + vec2(i < 2 ? -e.x : e.x, (i & 1) == 0 ? -e.y : e.y), 0.).rg; float w = .25 + h.g * .012; s += smoothstep(-w, w, p.y + uSunDir.y * 1.2 - h.r); } return s * .25 * f; }
 vec3 cityLight(vec3 p, vec3 n){ if (uCityOn < .5) return vec3(0.); vec3 c = vec3(0.); vec2 u = (p.xz + n.xz * 1.5 - uCityRect.xy) * uCityRect.zw;
   if (uNight > .01 && all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) c = textureLod(tCity, u, 0.).rgb * uNight * exp(-max(p.y - 4., 0.) / 7.) * (.62 + .38 * n.y);
   for (int i = 0; i < uDynN; i++) { vec3 d = uDynP[i].xyz - p; float l2 = dot(d, d), r = uDynP[i].w; if (l2 > r * r) continue; float l = sqrt(l2); d /= max(l, .01); float a = 1. - l2 / (r * r); float k = a * a / (1. + l2 * .06) * max(dot(n, d) * .85 + .15, 0.);
@@ -41,14 +47,14 @@ vec3 cityLight(vec3 p, vec3 n){ if (uCityOn < .5) return vec3(0.); vec3 c = vec3
 const SHADE_LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= cityShade(vAtmosPos);');
 
 export const GLSL_ATMOS = /* glsl */`
-uniform vec3 uSunDir, uSkyHorizon, uSunGlow; uniform float uFogDensity, uFogHeight;
+uniform vec3 uSunDir, uSkyHorizon, uSunGlow; uniform float uFogDensity, uFogHeight, uFogBase, uFogAir;
 vec3 applyAtmos(vec3 col, vec3 worldPos, vec3 camPos){
   vec3 d = worldPos - camPos; float dist = length(d); vec3 v = d / max(dist, 1e-4);
-  float h0 = max(camPos.y, 0.), h1 = max(worldPos.y, 0.);
+  float h0 = max(camPos.y - uFogBase, 0.), h1 = max(worldPos.y - uFogBase, 0.);
   float dh = h1 - h0;
   float k = abs(dh) < .5 ? exp(-h0 / uFogHeight)
           : uFogHeight * (exp(-h0 / uFogHeight) - exp(-h1 / uFogHeight)) / dh;
-  float T = exp(-uFogDensity * dist * k);
+  float T = exp(-(uFogDensity * k + uFogAir) * dist);
   float mu = max(dot(v, uSunDir), 0.);
   vec3 ins = mix(uSkyHorizon, uSunGlow, pow(mu, 6.) * .75);
   return col * T + ins * (1. - T);
