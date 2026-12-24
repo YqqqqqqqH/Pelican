@@ -10,6 +10,7 @@
   - [x] 场景收尾 wf_27e86abe-37b 已完成（路缘石、夜灯、教堂与立面、岸林、农田、性能）。随后主会话修了：楼伸进路面 575→4 栋（world.js yieldRoad，`node dev/pwalk.mjs` 查）、田垄盖住公路、stream.js 跨级重叠、碎石坡背阴发黑
   - 场景待办：(-1550,-596) 路口浅色楔形面；(1150,-867) 草皮顶穿沥青；地形高出山路路面；water.update 飞行时单帧 38 ms 尖峰；雨林夜里过暗；林冠上空 1440p 约 2.4–3 ms；urban draw call 至多约 168（接受）
   - [x] 玩法四模块 wf_df73e2ae-853 已完成并整合（sound_life.js 车声与街头乐、chum 鱼杂、铁路避让）；`dev/soak.js` 12 地长跑、`dev/snd.js` 声音、`dev/saveload.js` 存档
+  - 2026-12-25 起推送失败：本机 GitHub 登录失效（不是网络），等用户重新登录；提交都在本地
   - [ ] 独立评审 → 修正 → 性能 → 更新网页（脚本 peru-review-*.js）
   - [x] 主程序 src/peru/main.js（模块清单 modules.js，缺的模块自动跳过）、玩家 player.js、天气与季节 weather.js、生存核心 survive.js、采集/合成/建造 items.js + items_def.js、界面与手记 ui*.js。页面 `peru.html`；测试 `MOD=items,survive,ui bash dev/g.sh 前缀 "表达式"…`（shots/g/），生存数值 `bash dev/psurv.sh`
   - [ ] 整合、回归、性能、独立评审、更新网页
