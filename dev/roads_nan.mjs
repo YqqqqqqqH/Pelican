@@ -1,0 +1,4 @@
+import { cell, world } from './roads_dup.mjs';
+// 全图城镇抽查 NaN / 超大面片：node dev/roads_nan.mjs [步长]
+let bad = 0, n = 0; const t0 = performance.now(), T = []; for (const t of world.towns) for (let x = t.x - t.rx; x < t.x + t.rx; x += 160) for (let z = t.z - t.rz; z < t.z + t.rz; z += 160) for (const l of [0, 1]) { const s = [40, 80][l], q = performance.now(), c = cell(Math.floor(x / s) * s, Math.floor(z / s) * s, s, l); T.push(performance.now() - q); n++; for (const [k, P, N] of [['面', c.S.P, c.S.n * 3], ['件', c.B.P, c.B.n * 3]]) for (let i = 0; i < N; i++) if (!Number.isFinite(P[i]) || Math.abs(P[i]) > 9000) { bad++; if (bad < 12) console.log('坏点', k, t.id, l, c.src[i / 9 | 0], c.box.join(), i, [...P.slice(i - i % 3, i - i % 3 + 3)].join()); break; } }
+T.sort((a, b) => b - a); console.log('格', n, '坏', bad, '建格均', (T.reduce((a, b) => a + b) / n).toFixed(1), 'ms 最慢', T.slice(0, 4).map(v => v.toFixed(0)).join());
