@@ -1,0 +1,4 @@
+(async()=>{const o=[];const D=G.sound;for(const e of ['pointerdown'])dispatchEvent(new Event(e));for(let i=0;i<80&&!D.live;i++)await new Promise(r=>setTimeout(r,100));const run=async(n,s)=>{const t=performance.now();while(performance.now()-t<s*1000){G.frame(1/60);await new Promise(r=>setTimeout(r,12))}};G.started=true;const tap=D.tap?.();
+await G.look(-1950,-520,1.2,{h:12,n:10,y:61});await run(0,4);o.push(['centro',D.live,D.life?.voices,D.life?.tune,tap?.()]);
+await G.look(1700,1900,1.2,{h:12,n:10});G.emit('honk',{x:G.player.pos.x+20,y:G.player.pos.y,z:G.player.pos.z,type:'loco'});await run(0,1);o.push(['loco',tap?.()]);
+for(const k of ['band','cumbia','cajon','tinya']){const p=G.player.pos;Object.defineProperty(G.people,'music',{configurable:true,get:()=>({x:p.x+6,z:p.z,kind:k,k:1})});await run(0,4);o.push([k,D.life.tune,tap?.()]);}return o})()

@@ -1,0 +1,1 @@
+(async()=>{G.start?.(true);await G.look(-1950,-520,1.2,{h:12,n:6,y:61});G.items.bag.push({t:'rope',n:1});await G.run(3);const a={d:G.day,h:+G.hour.toFixed(2),bag:G.items.bag.length,x:G.player.pos.x|0};const ok=G.save();const s=localStorage.getItem('huiwan-peru-1');sessionStorage.setItem('A',JSON.stringify(a));return [ok,s?.length,a,Object.keys(JSON.parse(s)).join()]})()
