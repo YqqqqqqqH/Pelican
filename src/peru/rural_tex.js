@@ -58,7 +58,7 @@ const FS = NOISE + /* glsl */`void surf(vec2 u, out float h, out vec3 c, out flo
 #elif UL == 20
   { vec2 q = u + (vec2(F(u, 8.), F(u + .5, 8.)) - .5) * .03; vec3 w = W(q, vec2(11., 13.)); float g = w.y - w.x, s = smoothstep(.03, .32, g); h = sqrt(s) * .035 + fin * .004; c = mix(vec3(.16, .145, .125), vec3(.36, .335, .295), w.z) * (.8 + .4 * fin); c = mix(vec3(.17, .13, .085) * (.7 + .6 * fin), c, smoothstep(.02, .10, g)); ao = .4 + .6 * s; r = .84; }
 #elif UL == 21
-  { float a = F(u, 5.); vec3 w = W(u + (vec2(F(u, 6.), F(u + .5, 6.)) - .5) * .06, vec2(9.)); float rd = smoothstep(.09, .0, w.y - w.x); h = a * .02 + rd * .012 + fin * .008; c = mix(vec3(.72, .68, .61), vec3(.88, .865, .82), a * .5 + fin * .5); c = mix(c, vec3(.62, .50, .40), smoothstep(.56, .72, F(u + .3, 5.)) * .5); ao = .85 + .15 * a; r = .62; }
+  { float a = F(u, 5.); vec3 w = W(u + (vec2(F(u, 6.), F(u + .5, 6.)) - .5) * .06, vec2(9.)); float rd = smoothstep(.09, .0, w.y - w.x) * smoothstep(.48, .68, F(u + .7, 4.)); h = a * .024 + F(u + .2, 16.) * .010 + rd * .004 + fin * .008; c = mix(vec3(.72, .68, .61), vec3(.88, .865, .82), a * .5 + fin * .5); c = mix(c, vec3(.62, .50, .40), smoothstep(.56, .72, F(u + .3, 5.)) * .5); ao = .85 + .15 * a; r = .62; }
 #elif UL == 22
   { float a = F(u, 5.); vec3 w = W(u, vec2(22.)); float sp = smoothstep(.35, .1, w.x) * step(.5, w.z); h = a * .05 + sp * .008 + fin * .01; c = mix(vec3(.46, .425, .35), vec3(.76, .74, .67), a * .5 + fin * .5); c = mix(c, vec3(.82, .81, .76), sp * .7); c = mix(c, vec3(.27, .235, .19), smoothstep(.60, .70, F(u + .4, 7.)) * .6); ao = .75 + .25 * a; r = .95; }
 #elif UL == 23

@@ -1,9 +1,9 @@
-# 2026-12-24 起：秘鲁版（正在做，先读这里）
+# 2026-12-24 起：秘鲁版（已发布，先读这里）
 
 方向见 [docs/peru/DESIGN.md](docs/peru/DESIGN.md)，接口见 [docs/peru/CONTRACT.md](docs/peru/CONTRACT.md)，资料 docs/peru/{ARCH,ECO,LIFE}.md。
 - 离线烘焙：`node tools/world/terrain.mjs`（约 25 秒，出 tools/world/out/*.f32，不进库）→ `build.mjs` 聚落布局 → `roads.mjs` 公路、路基、覆盖图，打包成 `src/peru/data.js`（进库，约 3.3 MB，平时不用重烘）。
 - 运行时在 `src/peru/`。预览页 `world.html`，截图 `bash dev/w.sh`。服务器 `node dev/server.mjs`（5178）。
-- 旧“进化版”仍在 game.html + src/game/，已发布的网页在新版完成前保持旧版。
+- 旧“进化版”仍在 game.html + src/game/，网页已换成秘鲁版。
 - 进度：见本节末尾的清单。
   - [x] 地形、水、阴影、世界层
   - [x] 街道 roads / 城市建筑 urban / 聚落遗迹 rural / 植被 flora：四个都已装进真游戏；三个代理撞用量上限中断在性能打磨阶段，文件完整。720p 整帧（含 GPU）利马 10.7、乔里约斯 11.8、普诺 9.8 ms；2560 宽时 urban 单模块约 +3.5–6.8 ms（未再压）
@@ -14,10 +14,12 @@
   - [x] 独立评审完成，全部条目在 `dev/review/findings.json`
   - [x] 修正第一批完成，结果与遗留在 `dev/review/fix1.json`
   - [x] 修正第二批三路（古迹与盐田 / 街道与店招 / 人气与各地生存）：结果与遗留请求在 `dev/review/fix2.json`
-  - [ ] 独立验收：2026-12-25 按用户要求中途停止（运行 wf_13e21193-20e）。**等用户说"继续"再做**，在此之前不验收、不打包、不更新网页。验收可能已改动部分源码，均保留、未复验；进度看 `dev/review/resume/*.progress.md` 与 `dev/review/` 下的 acc*.mjs
-  - [ ] 复验 → `node dev/buildperu.mjs` → 更新网页 → 推送
+  - [x] 独立验收完成（2026-12-25，运行 wf_5b7e9a9a-618）：三路检查、一路修复，结果、遗留与未查项都在 `dev/review/accept.json`；`dev/review/acc1–acc6.mjs` 是打包版的真键鼠试玩
+  - [x] 已打包 dist/peru.html 并更新《喙湾》网页（slug f1a3f43a-d96b-4d3f-8f27-658166edb706）
+  - [ ] 推送：等用户重新登录 GitHub
+  - [ ] 等用户试玩反馈。已知短处：高原、沙漠偏难；梯田田面单调；盐田边沿近看偏硬；店名重复；冷启动顿一下；出现过一次原因不明的页面崩溃。没测过：声音听感、核显、手机、手柄、长时间真人游玩
   - [x] 主程序 src/peru/main.js（模块清单 modules.js，缺的模块自动跳过）、玩家 player.js、天气与季节 weather.js、生存核心 survive.js、采集/合成/建造 items.js + items_def.js、界面与手记 ui*.js。页面 `peru.html`；测试 `MOD=items,survive,ui bash dev/g.sh 前缀 "表达式"…`（shots/g/），生存数值 `bash dev/psurv.sh`
-  - [ ] 整合、回归、性能、独立评审、更新网页
+  - [x] 整合、回归、性能、独立评审、更新网页
   - 主角已改成秘鲁鹈鹕繁殖羽（src/pelican.js 的 THAGUS 配色；`G.close(距离,角度,高)` 拍特写）。普诺村已抬出湖面（terrain.mjs 尾部）；`node dev/ppuno.mjs` 查被淹的房子
   - 整帧耗时用 `G.perf()`；打包 `node dev/buildperu.mjs` → dist/peru.html（四个玩法模块文件齐了才能打）
 
