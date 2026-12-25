@@ -1,0 +1,17 @@
+// 截图键 K：当前画面加一条地点、时间、坐标的记录条，立刻存盘；同时留一张缩略图在手记“拍过的”里，之后能按坐标找回去。
+const pad = n => String(n).padStart(2, '0'), KEY = 'huiwan-peru-snap', MAX = 40, FONT = '"Songti SC","SimSun",serif';
+export function createSnap(g) {
+  const p = g.player, W = g.world, s = { list: [] }; let dl = null; try { const L = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(L)) s.list = L.filter(q => q && q.w); } catch { }
+  const keep = () => { for (let n = 0; n < 6; n++) try { localStorage.setItem(KEY, JSON.stringify(s.list)); return; } catch { const o = s.list.find(q => q.img); if (!o) return; o.img = ''; } }; // 存储满了先丢最旧的缩略图，坐标留着
+  const LAT = /[a-z]/i; s.where = () => { if (g.inside) return g.inside.name || '屋里'; const d = W.districtAt(p.pos.x, p.pos.z), n = W.NAME[d] || W.NAME[W.biomeAt(p.pos.x, p.pos.z)] || '秘鲁', e = W.nearestEdge(p.pos.x, p.pos.z), r = e.e && e.dist < 20 ? e.e.name : ''; return n + (r && !LAT.test(r) && r !== n ? ' · ' + r : ''); }; // 路名只在有中文名时才写
+  s.info = () => ({ w: s.where(), d: g.day, h: +g.hour.toFixed(2), x: Math.round(p.pos.x), y: Math.round(g.inside ? 0 : p.pos.y), z: Math.round(p.pos.z), wx: g.weather?.name || '', v: p.veh ? p.veh.spec.name : p.mode === 'air' ? '飞着' : p.mode === 'swim' ? '在水里' : '' });
+  s.line = q => `${q.w}　第 ${q.d} 天 ${pad(q.h | 0)}:${pad((q.h % 1) * 60 | 0)}　${q.wx}　坐标 ${q.x}, ${q.z}${q.y > 3 ? '　高 ' + q.y : ''}${q.v ? '　' + q.v : ''}`;
+  // 网页版里普通下载链接无效，要走页面的下载能力
+  s.save = (name, blob) => { const host = window.claude?.use; if (host) { dl ||= Promise.resolve(host.call(window.claude, 'downloads')).catch(() => null); return dl.then(d => d ? d.save({ filename: name, data: blob }).then(() => true) : false).catch(() => false); } try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return Promise.resolve(true); } catch { return Promise.resolve(false); } };
+  // 必须在渲染后的同一帧里调用，否则画布已被清空
+  s.take = bare => { const cv = g.renderer.domElement, w = cv.width, h = cv.height, o = document.createElement('canvas'); o.width = w; o.height = h; const c = o.getContext('2d'); c.drawImage(cv, 0, 0); const q = s.info(), k = h / 720; if (!bare) { const b = 34 * k; c.fillStyle = 'rgba(43,31,23,.86)'; c.fillRect(0, h - b, w, b); c.textBaseline = 'middle'; c.font = `600 ${16 * k}px ${FONT}`; c.fillStyle = '#e9dcc0'; c.fillText(s.line(q), 16 * k, h - b / 2, w - 110 * k); c.textAlign = 'right'; c.fillText('喙湾', w - 14 * k, h - b / 2); }
+    const th = document.createElement('canvas'); th.width = 224; th.height = 126; const sw = Math.min(w, h * 16 / 9), sh = sw * 9 / 16; th.getContext('2d').drawImage(cv, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, 224, 126); q.img = th.toDataURL('image/jpeg', .62); s.list.push(q); while (s.list.length > MAX) s.list.shift(); keep(); const e = document.createElement('div'); e.className = 'snapfl'; g.ui?.u.append(e); setTimeout(() => e.remove(), 420); g.sound?.ui?.('photo'); g.emit('snap', q);
+    const name = `喙湾-${s.list.length}-${q.w.replace(/[ ·\/]+/g, '')}-${q.x}_${q.z}.png`; if (!g.ui?.noSave) o.toBlob(b => b && s.save(name, b).then(ok => g.ui?.toast(ok ? '截图存下了：' + q.w : '图没存下来。小图和坐标在手记“拍过的”里', { dur: 3 })), 'image/png'); return q; };
+  s.text = () => ['《喙湾》拍过的地方', ...s.list.map((q, i) => `${i + 1}. ${s.line(q)}`)].join('\n'); s.drop = q => { const i = s.list.indexOf(q); if (i >= 0) s.list.splice(i, 1); keep(); };
+  return s;
+}

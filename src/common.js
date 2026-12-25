@@ -27,6 +27,9 @@ export const U = {
   uFarOn:     { value: 0 },
   uFogBase:   { value: 0 },                                 // 雾层基准海拔
   uFogAir:    { value: 0 },                                 // 不随高度衰减的空气散射（高山的空气透视）
+  uCityGnd:   { value: new THREE.Vector4(0, 0, 0, 0) },      // 玩家附近的地面 y = x·gx + z·gz + a；w=1 启用。夜灯随离地高衰减，不启用时按绝对海拔（旧游戏地面都在 4 m 以下）
+  uDynS:      { value: new THREE.Vector4(0, 0, 0, 0) },      // 主角脚底位置；w=身高，车灯照过来时投一道软影；0 关
+  uWhite:     { value: 0 },                                 // 落地的雪/雹覆盖 0..1（秘鲁版天气用，默认 0）
   uDynN:      { value: 0 },                                 // 动态小灯（车灯、警灯），最多 6 盏
   uDynP:      { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },        // xyz, 半径
   uDynC:      { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },        // 颜色*强度
@@ -36,15 +39,28 @@ export const U = {
 
 // 楼影 cityShade(p) 与夜间照度 cityLight(p, n)。自写 ShaderMaterial 也可直接拼接使用（需要 U 里的 uniform）
 export const GLSL_CITY = /* glsl */`
-uniform sampler2D tCity, tShade, tFar; uniform vec4 uCityRect, uFarRect; uniform float uCityOn, uFarOn; uniform int uDynN; uniform vec4 uDynP[6], uDynD[6]; uniform vec3 uDynC[6];
+uniform sampler2D tCity, tShade, tFar; uniform vec4 uCityRect, uFarRect; uniform float uCityOn, uFarOn; uniform int uDynN; uniform vec4 uDynP[6], uDynD[6], uCityGnd, uDynS; uniform vec3 uDynC[6];
 float farShade(vec3 p){ if (uFarOn < .5) return 1.; vec2 u = (p.xz + uSunDir.xz * 3. - uFarRect.xy) * uFarRect.zw; if (any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) return 1.; vec2 h = textureLod(tFar, u, 0.).rg; float w = 1.2 + h.g * .012; return smoothstep(-w, w, p.y + uSunDir.y * 3. - h.r); }
 float cityShade(vec3 p){ float f = farShade(p); if (uCityOn < .5 || f <= 0.) return f; vec2 u = (p.xz + uSunDir.xz * 1.2 - uCityRect.xy) * uCityRect.zw; if (any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) return f;
   vec2 e = uCityRect.zw * .6; float s = 0.; for (int i = 0; i < 4; i++) { vec2 h = textureLod(tShade, u + vec2(i < 2 ? -e.x : e.x, (i & 1) == 0 ? -e.y : e.y), 0.).rg; float w = .25 + h.g * .012; s += smoothstep(-w, w, p.y + uSunDir.y * 1.2 - h.r); } return s * .25 * f; }
-vec3 cityLight(vec3 p, vec3 n){ if (uCityOn < .5) return vec3(0.); vec3 c = vec3(0.); vec2 u = (p.xz + n.xz * 1.5 - uCityRect.xy) * uCityRect.zw;
-  if (uNight > .01 && all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) c = textureLod(tCity, u, 0.).rgb * uNight * exp(-max(p.y - 4., 0.) / 7.) * (.62 + .38 * n.y);
+vec3 cityLight(vec3 p, vec3 n){ if (uCityOn < .5) return vec3(0.); vec3 c = vec3(0.), p0 = p; vec2 u = (p.xz + n.xz * 1.5 - uCityRect.xy) * uCityRect.zw;
+  if (uNight > .01 && all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) { if (uCityGnd.w > .5) p.y -= dot(p.xz, uCityGnd.xy) + uCityGnd.z + .12 * distance(p.xz, uDynS.xz); c = textureLod(tCity, u, 0.).rgb * uNight * exp(-max(p.y - 4., 0.) / 7.) * (.62 + .38 * n.y); p = p0; }
   for (int i = 0; i < uDynN; i++) { vec3 d = uDynP[i].xyz - p; float l2 = dot(d, d), r = uDynP[i].w; if (l2 > r * r) continue; float l = sqrt(l2); d /= max(l, .01); float a = 1. - l2 / (r * r); float k = a * a / (1. + l2 * .06) * max(dot(n, d) * .85 + .15, 0.);
-    if (uDynD[i].w > -.5) k *= smoothstep(uDynD[i].w, mix(uDynD[i].w, 1., .6), dot(-d, uDynD[i].xyz)); c += uDynC[i] * k; } return c; }`;
-const SHADE_LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= cityShade(vAtmosPos);');
+    if (uDynD[i].w > -.5) { float ca = dot(-d, uDynD[i].xyz); if (uCityGnd.w < .5) k *= smoothstep(uDynD[i].w, mix(uDynD[i].w, 1., .6), ca); else { // 秘鲁版：灯束从中轴向外慢慢淡掉，车头前两三米不发白；主角挡光留一道软影
+        ca = clamp((ca - uDynD[i].w) / (1. - uDynD[i].w), 0., 1.); k *= ca * ca * (3. - 2. * ca) * smoothstep(.3, 9., l);
+        if (uDynS.w > 0. && k > .002) { vec2 a0 = uDynP[i].xz, ab = p.xz - a0, as = uDynS.xz - a0; float t = clamp(dot(as, ab) / max(dot(ab, ab), .01), 0., 1.), hh = mix(uDynP[i].y, p.y, t) - uDynS.y; float sr = length(ab * t - as), far_ = (1. - t) * l; k *= 1. - .85 * smoothstep(.45, .8, distance(p.xz, uDynS.xz)) * (1. - smoothstep(.07, .24 + .05 * far_, sr)) * smoothstep(-.1, .1, hh) * smoothstep(uDynS.w * 1.05 + .06 * far_, uDynS.w * .8, hh) * exp(-far_ * .05); } } }
+    c += uDynC[i] * k; } return c; }`;
+const SHADE_LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= cityShade(vAtmosPos);') // 雪、雹落在朝上的面上，斑驳地盖住
+  .replace('IncidentLight directLight;', 'IncidentLight directLight;\n#ifdef STANDARD\n if (uWhite > .01) { vec3 wn_ = inverseTransformDirection(normal, viewMatrix); float sn_ = vnoise(vAtmosPos.xz * 1.3) * .5 + vnoise(vAtmosPos.xz * 9.) * .3 + vnoise(vAtmosPos.xz * 47.) * .2, k_ = smoothstep(.62, .86, wn_.y) * smoothstep(1. - uWhite, 1.22 - uWhite, sn_ + .1); material.diffuseColor = mix(material.diffuseColor, vec3(.80, .84, .89), k_ * .94); material.diffuseContribution = mix(material.diffuseContribution, vec3(.80, .84, .89), k_ * .94); }\n#endif\n');
+// 夜里给活物补的光：街灯照到身上的漫射与一圈冷暖轮廓。只有带 NIGHT_RIM 的材质才编进去
+const NIGHT_RIM = `
+#ifdef NIGHT_RIM
+ if (uNight > .01) { vec3 rn_ = inverseTransformDirection(normal, viewMatrix), rv_ = normalize(cameraPosition - vAtmosPos), rc_ = cityLight(vAtmosPos, vec3(0., 1., 0.)); float rf_ = pow(1. - clamp(dot(rn_, rv_), 0., 1.), 2.5), rm_ = uNight * (.6 + .4 * rn_.y);
+  reflectedLight.indirectDiffuse += (diffuseColor.rgb * .85 + .035) * RECIPROCAL_PI * (rc_ * .55 + vec3(.035, .047, .066) * rm_);
+  reflectedLight.indirectDiffuse += (rc_ * .055 + (vec3(.010, .014, .021) + uSunColor * .035) * rm_) * rf_ * (.35 + diffuseColor.rgb); }
+#endif`;
+const LIT_BY_NIGHT = /^(pfauna|peruPeople)/; // 动物、人物
+export const nightRim = o => o.traverse(m => { for (const q of m.material ? [].concat(m.material) : []) if (q.isMeshStandardMaterial) (q.defines ??= {}).NIGHT_RIM = ''; }); // 编译前给一整个模型打开
 
 export const GLSL_ATMOS = /* glsl */`
 uniform vec3 uSunDir, uSkyHorizon, uSunGlow; uniform float uFogDensity, uFogHeight, uFogBase, uFogAir;
@@ -81,13 +97,14 @@ export function atmosphere(mat, hook, key = '') {
           #endif
           vAtmosPos = (modelMatrix * awp).xyz; }`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAtmosPos;\nuniform float uTime, uNight; uniform vec3 uSunColor, uSkyZenith;\n' + GLSL_NOISE + GLSL_ATMOS + GLSL_CITY)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAtmosPos;\nuniform float uTime, uNight, uWhite; uniform vec3 uSunColor, uSkyZenith;\n' + GLSL_NOISE + GLSL_ATMOS + GLSL_CITY)
       .replace('#include <lights_fragment_begin>', SHADE_LIGHTS)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * cityLight(vAtmosPos, inverseTransformDirection(normal, viewMatrix));')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * cityLight(vAtmosPos, inverseTransformDirection(normal, viewMatrix));' + NIGHT_RIM)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vAtmosPos, cameraPosition);`);
     hook && hook(s);
   };
+  if (LIT_BY_NIGHT.test(key)) (mat.defines ??= {}).NIGHT_RIM = '';
   const id = key || (hook ? hook.toString() : 'plain');
   mat.customProgramCacheKey = () => 'atmos|' + id;
   return mat;

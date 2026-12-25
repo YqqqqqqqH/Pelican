@@ -284,7 +284,7 @@ export function createOcean({ renderer, scene, track, terrain = null, quality = 
       const s = (sh[p] * (1 - fu) + sh[p + 1] * fu) * (1 - fw) + (sh[p + M] * (1 - fu) + sh[p + M + 1] * fu) * fw; const k = (.40 + .60 * smooth(.38, .86, s)) * (.12 + .88 * smooth(-.1, 2.6, -H[o])); hmData[o] = k;
       const r = 5, i1 = Math.min(n - 1, i + r), i0 = Math.max(0, i - r), j1 = Math.min(n - 1, j + r), j0 = Math.max(0, j - r); const gr = D[o] < 24 ? Math.hypot(H[j * n + i1] - H[j * n + i0], H[j1 * n + i] - H[j0 * n + i]) / (2 * r) : 0;
       out[o * 4] = hf(clamp(H[o], -100, 200)); out[o * 4 + 1] = hf(Math.min(D[o] * st, 400)); out[o * 4 + 2] = hf(k); out[o * 4 + 3] = hf(smooth(.35, 1.3, gr)); }
-    hmTex.dispose(); hmTex.image = { data: out, width: n, height: n }; hmTex.needsUpdate = true; mat.uniforms.uHas.value = 1; }
+    hmTex.dispose(); hmTex.image = { data: out, width: n, height: n }; hmTex.onUpdate = () => { hmTex.image = { data: null, width: n, height: n }; hmTex.onUpdate = null; }; /* 进了显存就不留底 */ hmTex.needsUpdate = true; mat.uniforms.uHas.value = 1; }
   function maskAt(x, z) { if (!hmData) return 1; const u = (x - hx0) * HM / HS, w = (z - hz0) * HM / HS; if (u < 0 || w < 0 || u >= HM - 1 || w >= HM - 1) return 1; const i = u | 0, j = w | 0, fu = u - i, fw = w - j, o = j * HM + i; const e = smooth(.5, .46, Math.abs(u / HM - .5)) * smooth(.5, .46, Math.abs(w / HM - .5));
     const k = (hmData[o] * (1 - fu) + hmData[o + 1] * fu) * (1 - fw) + (hmData[o + HM] * (1 - fu) + hmData[o + HM + 1] * fu) * fw; return 1 + (k - 1) * e; }
 

@@ -2,17 +2,19 @@
 import * as THREE from 'three';
 import { U } from './common.js';
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-export function createPost(renderer, camera) {
+// quality 不给就和从前一样：4 倍 MSAA。0 档不用 MSAA，改在最后做一次 FXAA；1 档 2 倍
+export function createPost(renderer, camera, { quality = 2 } = {}) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), sc = new THREE.Scene(); quad.frustumCulled = false; sc.add(quad);
   const HF = THREE.HalfFloatType, rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: HF, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
-  const main = rt({ depthBuffer: true, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);
+  const main = rt({ depthBuffer: true, samples: [0, 2, 4][quality] ?? 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);
   const ao = rt({ format: THREE.RedFormat, type: THREE.UnsignedByteType }), a = rt(), b = rt(), N = 6, down = [], upR = []; for (let i = 0; i < N; i++) { down.push(rt()); upR.push(rt()); }
   const shared = { tD: { value: main.depthTexture }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uNear: { value: .1 }, uFar: { value: 1 }, uRes: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2() },
     uRiderInv: { value: new THREE.Matrix4() }, uRiderDelta: { value: new THREE.Matrix4() }, uFrame: { value: 0 }, uAOk: { value: 1 }, uOwn: { value: new THREE.Vector4(0, .82, .4, 3.4) } };
   const COMMON = `varying vec2 vUv; uniform sampler2D tD; uniform mat4 uInvVP, uPrevVP, uRiderInv, uRiderDelta; uniform vec4 uOwn; uniform float uNear, uFar, uFrame; uniform vec2 uRes, uProj;
     float linZ(vec2 u){ float d = texture2D(tD, u).x; return uNear * uFar / (uFar - d * (uFar - uNear)); }
     float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }`;
-  const M = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
+  const M = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false }); // 建好就让驱动开始编
+  const precompile = l => { for (const m of l) { quad.material = m; renderer.compile(sc, cam); } };
   const mAO = M(COMMON + `
     vec3 vp(vec2 u){ float z = linZ(u); return vec3((u * 2. - 1.) * uProj * z, z); }
     void main(){ vec3 p = vp(vUv); if (p.z > 45.) { gl_FragColor = vec4(1.); return; } vec2 e = 1.5 / uRes; vec3 r = vp(vUv + vec2(e.x,0.)), l = vp(vUv - vec2(e.x,0.)), t = vp(vUv + vec2(0.,e.y)), d = vp(vUv - vec2(0.,e.y));
@@ -41,11 +43,16 @@ export function createPost(renderer, camera) {
       c *= uExp * (1. - r2 * .52); c = AgXToneMapping(c); c = max(c, 0.);
       float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, 1.32), 0.); c = pow(c, vec3(1.10)) * 1.06; c = mix(c, c * vec3(1.015, 1., .985), .6);
       c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); float g = ign(gl_FragCoord.xy + mod(uTimeS * 61., 97.) * 5.588) - .5; c += g * .018; gl_FragColor = vec4(c * uFade, 1.); }`, { ...shared, tC: { value: null }, tB: { value: upR[0].texture }, uExp: { value: 1 }, toneMappingExposure: { value: 1 }, uTimeS: { value: 0 }, uFade: { value: 1 }, uBloom: { value: .075 }, uSun: { value: new THREE.Vector2() }, uSunC: { value: new THREE.Vector3() }, uNightP: U.uNight });
+  const ldr = quality === 0 ? rt({ type: THREE.UnsignedByteType }) : null, mFX = ldr && M(`varying vec2 vUv; uniform sampler2D tC; uniform vec2 uPx; float L(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
+    void main(){ vec3 m = texture2D(tC, vUv).rgb; float a = L(texture2D(tC, vUv + vec2(-.5, -.5) * uPx).rgb), b = L(texture2D(tC, vUv + vec2(.5, -.5) * uPx).rgb), c = L(texture2D(tC, vUv + vec2(-.5, .5) * uPx).rgb), d = L(texture2D(tC, vUv + vec2(.5, .5) * uPx).rgb), l = L(m), lo = min(l, min(min(a, b), min(c, d))), hi = max(l, max(max(a, b), max(c, d)));
+      if (hi - lo < max(.04, hi * .12)) { gl_FragColor = vec4(m, 1.); return; } vec2 g = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); g = clamp(g / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * .03, .008)), -8., 8.) * uPx;
+      vec3 p = .5 * (texture2D(tC, vUv - g / 6.).rgb + texture2D(tC, vUv + g / 6.).rgb), q = p * .5 + .25 * (texture2D(tC, vUv - g * .5).rgb + texture2D(tC, vUv + g * .5).rgb); float k = L(q); gl_FragColor = vec4(k < lo || k > hi ? p : q, 1.); }`, { tC: { value: ldr.texture }, uPx: { value: new THREE.Vector2() } });
+  precompile([mAO, mMB, mDOF, mDn, mUp, mOut, ...(mFX ? [mFX] : [])]);
   const pass = (m, t) => { quad.material = m; renderer.setRenderTarget(t); renderer.render(sc, cam); };
   let W = 4, H = 4; const vpM = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), rPrev = new THREE.Matrix4(), v = new THREE.Vector3(); let has = false;
   return { target: main, hook: null, shafts: 1, shared, COMMON, makeMat: M, own: shared.uOwn.value, opts: { ao: true, mb: true, dof: true }, exposure: 1, fade: 1, aperture: 0, focus: 4, shutter: .5,
-    setSize(w, h) { W = w; H = h; for (const t of [main, a, b]) t.setSize(w, h); ao.setSize(w >> 1, h >> 1); for (let i = 0; i < N; i++) { const x = Math.max(2, w >> (i + 1)), y = Math.max(2, h >> (i + 1)); down[i].setSize(x, y); upR[i].setSize(x, y); } },
-    cut() { has = false; },
+    setSize(w, h) { W = w; H = h; for (const t of ldr ? [main, a, b, ldr] : [main, a, b]) t.setSize(w, h); ao.setSize(w >> 1, h >> 1); for (let i = 0; i < N; i++) { const x = Math.max(2, w >> (i + 1)), y = Math.max(2, h >> (i + 1)); down[i].setSize(x, y); upR[i].setSize(x, y); } },
+    cut() { has = false; }, setSamples(n) { n = Math.min(n, [0, 2, 4][quality] ?? 4); if (n !== main.samples) { main.samples = n; main.dispose(); } }, // 只会往下减
     render(scene, riderMat, dt, dtRef) {
       renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
       vpM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); if (!has) { prevVP.copy(vpM); rPrev.copy(riderMat); has = true; }
@@ -59,6 +66,6 @@ export function createPost(renderer, camera) {
       let up = down[N - 1]; for (let i = N - 2; i >= 0; i--) { mUp.uniforms.tC.value = up.texture; mUp.uniforms.tB.value = down[i].texture; mUp.uniforms.uPx.value.set(1 / up.width, 1 / up.height); pass(mUp, upR[i]); up = upR[i]; }
       const o = mOut.uniforms; o.tC.value = cur.texture; o.uExp.value = this.exposure; o.uFade.value = this.fade; o.uTimeS.value = (o.uTimeS.value + .0167) % 100;
       v.copy(U.uSunDir.value).multiplyScalar(1000).add(camera.position).project(camera); const facing = v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 1.6; o.uSun.value.set(v.x * .5 + .5, v.y * .5 + .5); const g = U.uSunGlow.value, k = facing ? (1 - U.uNight.value) * Math.max(0, 1 - Math.max(0, Math.max(Math.abs(v.x), Math.abs(v.y)) - 1) / .6) * this.shafts : 0; o.uSunC.value.set(g.r * k, g.g * k, g.b * k);
-      pass(mOut, null);
+      if (mFX) { pass(mOut, ldr); mFX.uniforms.uPx.value.set(1 / W, 1 / H); pass(mFX, null); } else pass(mOut, null);
     } };
 }

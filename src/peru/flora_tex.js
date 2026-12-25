@@ -75,10 +75,6 @@ export function createFloraTex(renderer, quality = 2) {
   // —— 输出数组 ——
   const Z = quality > 1 ? 512 : quality ? 384 : 256, N = LEAF.length + BARK.length, mk = () => { const t = new THREE.WebGLArrayRenderTarget(Z, Z, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = quality > 1 ? 4 : 2; return t; }, A = mk(), B = mk(), pass = new Pass(renderer);
   const cta = new THREE.CanvasTexture(a.canvas), ctn = new THREE.CanvasTexture(n.canvas); for (const t of [cta, ctn]) { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = true; }
-  // 透明处用低频平均色填，免得边缘发黑
-  const blit = pass.mat(`varying vec2 vUv; uniform sampler2D tA, tN; uniform int uOut; vec3 fill(sampler2D t, vec4 c){ vec4 s = c; for (int i = 2; i < 10; i++) { vec4 q = textureLod(t, vUv, float(i)); s += q * (1. - s.a) * .999; } return s.rgb / max(s.a, .01); } void main(){ vec4 c = textureLod(tA, vUv, 0.); if (uOut == 0) gl_FragColor = vec4(c.a > .98 ? c.rgb / c.a : fill(tA, c), c.a); else { vec4 m = textureLod(tN, vUv, 0.); gl_FragColor = vec4(m.a > .98 ? m.rgb : fill(tN, m), .62); } }`, { tA: { value: cta }, tN: { value: ctn }, uOut: { value: 0 } });
-  const last = i => { A.texture.generateMipmaps = B.texture.generateMipmaps = i === N - 1; };
-  LEAF.forEach((k, i) => { a.clearRect(0, 0, S, S); n.clearRect(0, 0, S, S); R = rng(77 + i * 131); D[k](); cta.needsUpdate = ctn.needsUpdate = true; last(i); blit.uniforms.uOut.value = 0; pass.run(blit, A, i); blit.uniforms.uOut.value = 1; pass.run(blit, B, i); });
   const BF = /* glsl */`varying vec2 vUv; uniform int uOut; uniform float uPx; float H(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float N2(vec2 u, vec2 f){ vec2 p = u * f, i = floor(p), w = fract(p); w = w*w*w*(w*(w*6.-15.)+10.); vec4 k = vec4(mod(i, f), mod(i + 1., f)); return mix(mix(H(k.xy), H(k.zy), w.x), mix(H(k.xw), H(k.zw), w.x), w.y); }
 float F(vec2 u, vec2 f){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * N2(u + float(i) * .137, f); f *= 2.; a *= .5; } return s / .97; }
@@ -111,6 +107,11 @@ void surf(vec2 u, out float h, out vec3 c, out float r){ r = .9; float f1 = F(u,
 #endif
 }
 void main(){ float h, r, x, y, q; vec3 c, z; surf(vUv, h, c, r); if (uOut == 0) gl_FragColor = vec4(c * (.72 + .28 * smoothstep(.1, .6, h)), 1.); else { surf(fract(vUv + vec2(uPx, 0.)), x, z, q); surf(fract(vUv + vec2(0., uPx)), y, z, q); vec2 g = vec2(h - x, h - y) / uPx * .028; gl_FragColor = vec4(g / sqrt(1. + dot(g, g)) * .5 + .5, 0., r); } }`;
-  BARK.forEach((k, j) => { const i = BARK0 + j, m = pass.mat(BF, { uOut: { value: 0 }, uPx: { value: 1 / Z } }, { UL: j }); last(i); pass.run(m, A, i); m.uniforms.uOut.value = 1; pass.run(m, B, i); m.dispose(); });
+  const bm = BARK.map((_, j) => pass.mat(BF, { uOut: { value: 0 }, uPx: { value: 1 / Z } }, { UL: j })); // 先一起交给驱动，画叶子的工夫就编好了
+  // 透明处用低频平均色填，免得边缘发黑
+  const blit = pass.mat(`varying vec2 vUv; uniform sampler2D tA, tN; uniform int uOut; vec3 fill(sampler2D t, vec4 c){ vec4 s = c; for (int i = 2; i < 10; i++) { vec4 q = textureLod(t, vUv, float(i)); s += q * (1. - s.a) * .999; } return s.rgb / max(s.a, .01); } void main(){ vec4 c = textureLod(tA, vUv, 0.); if (uOut == 0) gl_FragColor = vec4(c.a > .98 ? c.rgb / c.a : fill(tA, c), c.a); else { vec4 m = textureLod(tN, vUv, 0.); gl_FragColor = vec4(m.a > .98 ? m.rgb : fill(tN, m), .62); } }`, { tA: { value: cta }, tN: { value: ctn }, uOut: { value: 0 } });
+  const last = i => { A.texture.generateMipmaps = B.texture.generateMipmaps = i === N - 1; };
+  LEAF.forEach((k, i) => { a.clearRect(0, 0, S, S); n.clearRect(0, 0, S, S); R = rng(77 + i * 131); D[k](); cta.needsUpdate = ctn.needsUpdate = true; last(i); blit.uniforms.uOut.value = 0; pass.run(blit, A, i); blit.uniforms.uOut.value = 1; pass.run(blit, B, i); });
+  BARK.forEach((k, j) => { const i = BARK0 + j, m = bm[j]; last(i); pass.run(m, A, i); m.uniforms.uOut.value = 1; pass.run(m, B, i); m.dispose(); });
   blit.dispose(); cta.dispose(); ctn.dispose(); return { A: A.texture, N: B.texture, size: Z, layers: N };
 }
