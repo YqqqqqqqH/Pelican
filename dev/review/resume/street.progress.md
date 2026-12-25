@@ -1,0 +1,16 @@
+# 街道与店招 进度
+- 工具：dev/roads_bedstat.mjs（0 修前 / 1 修后 统计）、dev/roads_bedbake.mjs（烘焙 → src/peru/roads_bed.js）、dev/roads_bedmask.mjs。
+- 路基：修前不合格 9.49%（埋 8091、悬 12359 / 215532 点）→ 修后 2.69%（埋 584、悬 5221）。main.js 里 applyBed(loadData())；terrain.js、flora_place.js 里聚落遮罩按 (t-.32)/.68 还原。截图未看。
+- flora_place：冰 .62、伊丘草避冰、草离城街 1.95 m。截图未看。
+- 路面几何（roads_surf.js/roads_struct.js/roads_mat.js）：平台段不出踏步、平台与踏步处裁切、回头弯上下两段分开、挡墙改毛石、墙脚落石；dev/roads_spike.mjs all 统计竖起的路面三角 1069→586（剩下多是桥头）。彩虹台阶脚已看图，干净。
+- 喷泉碰撞体 kind 'fountain'（roads_street.js）已改，未实测喝水。
+- 待做：店招统计与修、尾灯光斑、普诺石块、街角 12 张、性能。
+- 店招：dev/urban/signs.mjs 射线统计，相交 1428/2630 栋 → 55/2630（多为门廊后的招牌）；urban_plan.js hang()。老城已看图。
+- 尾灯光斑：veh_batch.js gVS/gFS，深度偏移加大、两灯各一团高斯；st7 近中远三距已看，无硬边。
+- 普诺悬空石/檐下黑团：st9 复现。镜头被 cam.js 的最小距离 .7 顶进干垒墙，墙面背面剔除，只剩嵌石与压顶石。不在我的文件，写 requests。
+- 冰面 (1905,-1560) 再看 1 个朝向，无草；Pisac (1150,-867) 朝 1.5 无草穿路。
+- 12 个随机街角（dev/corners.mjs 11）已看。修：坡上路口水泥面三角折光（roads_surf 平滑法线），y=90 岩层硬换线（terrain.js）。
+- 性能：老城/坡/大道 12.9/11.5/13.0 ms，f3base 12.3/11.7/12.5 ms；批次 370/345/436，原 376/371/461。
+- 进行中：dev/roads_bedbld.mjs 查出路基抬高后新增 34 栋矮房地形穿顶，正在改烘焙。
+- 路基烘焙加了房屋上限约束：地形高过屋顶 136 → 123 栋（中途版 152），路基合格率不变（不合格 2.60%）。
+- 喷泉 kind 实测出现「喝水」提示；店招近中远已看。全部收工，未提交 git。

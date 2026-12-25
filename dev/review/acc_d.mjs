@@ -1,0 +1,5 @@
+import { loadData, createWorld } from '../../src/peru/world.js'; import { applyBed } from '../../src/peru/roads_bed.js'; import { landform } from '../../src/peru/rural_land.js';
+const w = createWorld(landform(await applyBed(await loadData()))); const t = w.town.lima; let n = 0, c = {}; const H = {}; const q=(x,z)=>[w.districtAt(x,z),w.cover.town(x,z).toFixed(2),w.roadAt(x,z).e?.name,w.roadAt(x,z).d?.toFixed(1)];
+console.log(q(-2596,32), q(-2590,30), t.x,t.z,t.rx,t.rz); const bio = new Set(['desert','beach','dunes','valley','loma','sierra','puna']);
+for (let x = t.x-t.rx; x < t.x+t.rx; x += 9) for (let z = t.z-t.rz; z < t.z+t.rz; z += 9) { if (w.heightAt(x,z)<1) continue; const d = w.districtAt(x,z), k = Math.floor(w.cover.town(x,z)*10)/10; const o = H[k] ??= [0,0]; o[bio.has(d)?1:0]++; } console.log('town覆盖 → [城区, 荒野]', H);
+for (let j=-8;j<=8;j++){let s='';for(let i=-8;i<=8;i++){const x=-2596+i*15,z=32+j*15,b=w.blockAt(x,z);s+=((b?b.d:(w.roadAt(x,z).e&&w.roadAt(x,z).d<0?'==':'..'))+'').slice(0,4).padEnd(5)}console.log(s)}

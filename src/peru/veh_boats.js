@@ -1,4 +1,4 @@
-// 水上的：木渔船、舢板、大网船、caballito 苇舟、双头苇船、独木舟、长轴机动木船、两层河船。原点在水线（y=0 即水面），+Z 船头
+// 水上的：木渔船、舢板、大网船、芦苇小马、双头苇船、独木舟、长轴机动木船、两层河船。原点在水线（y=0 即水面），+Z 船头
 import { Kit, sp, mix, PI, A, lin, F, P } from './veh_kit.js'; import { human, sitter, stander, carton, sack, bundle, crate, tyre, fringe } from './veh_man.js';
 const pw = Math.pow, arc = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n)), S2 = (x, y, z) => [{ x, y, z }, { x: -x, y, z }];
 // 船壳：w 半宽、s 舷高、k 龙骨高（z 的函数），n 截面丰满度。分三段涂色：吃水线下、船身、舷板
@@ -38,7 +38,7 @@ export const DEFS = {
   chalana: { gen: chalana, wear: [.5, 1], cols: [0x2e7fa8, 0xd86a2a, 0x3f8a5a, 0xc8b03a], c2: [0xf0ece0, 0xe2b02a], spec: SP('chalana', '舢板', [1.55, .7, 4.7], 320, 6.5, 1.7, { seats: [{ x: 0, y: .42, z: -1.4 }] }), draft: .25, decks: [[0, 0, .6, 1.9, .06, -.3]] },
   bote: { gen: bote, wear: [.45, 1], cols: [0x2e7fa8, 0xd86a2a, 0x2a6a5a, 0xb8322a, 0xe8e2d0], c2: [0xf0ece0, 0xe2b02a, 0x2a4a7a], spec: SP('bote', '木渔船', [2.7, 1.2, 8.8], 2600, 7.5, 1.3, { seats: [{ x: .3, y: .7, z: -3.2 }] }), draft: .5, decks: [[0, -.3, 1.0, 3.6, .2, -.5], [0, -1.4, .55, .57, .92, .1], [0, 3.2, .6, .6, .77, .1], [1.24, -.8, .06, 3.0, .9, -.3], [-1.24, -.8, .06, 3.0, .9, -.3]] },
   bolichera: { gen: bolichera, wear: [.4, .9], cols: [0x24569a, 0x2a6a5a, 0xc8501e], c2: [0xf0ece0, 0xe2b02a], spec: SP('bolichera', '大网船', [5.2, 3.5, 14], 26000, 6.5, .7, { seats: [{ x: .5, y: 2.2, z: 2.6 }] }), draft: 1.1, decks: [[0, -2.8, 2.2, 3.6, .6, -1], [0, 2.5, 1.65, 1.6, 3.98, 1], [0, 5, 1.2, 1.3, 1.8, -.3], [2.5, -1.8, .08, 4.6, 1.3, -.5], [-2.5, -1.8, .08, 4.6, 1.3, -.5]] },
-  caballito: { gen: caballito, wear: [.2, .8], cols: [0xb89a58], spec: SP('caballito', 'caballito 苇舟', [.75, .5, 3.7], 45, 3.4, 1.5, { paddle: 1, nolamp: 1, seats: [{ x: 0, y: .38, z: -.35 }] }), draft: .1, decks: [[0, -.3, .3, 1.3, .2, -.2]] },
+  caballito: { gen: caballito, wear: [.2, .8], cols: [0xb89a58], spec: SP('caballito', '芦苇小马', [.75, .5, 3.7], 45, 3.4, 1.5, { paddle: 1, nolamp: 1, seats: [{ x: 0, y: .38, z: -.35 }] }), draft: .1, decks: [[0, -.3, .3, 1.3, .2, -.2]] },
   totora: { gen: totora, wear: [.2, .8], cols: [0xb89a58], spec: SP('totora', '双头苇船', [2.4, 1.2, 8.2], 900, 2.6, .5, { paddle: 1, nolamp: 1, seats: [{ x: .4, y: .7, z: -2.4 }] }), draft: .3, decks: [[0, 0, .85, 2.7, .46, -.3]] },
   canoa: { gen: canoa, wear: [.4, 1], cols: [0x6a5138], spec: SP('canoa', '独木舟', [.78, .4, 5.5], 120, 3.2, 1.2, { paddle: 1, nolamp: 1, seats: [{ x: 0, y: .3, z: -1.6 }] }), draft: .15, decks: [[0, 0, .3, 2.2, .0, -.2]] },
   peque: { gen: peque, wear: [.4, 1], cols: [0x2f7a4a, 0x2a62a8, 0xb8322a, 0x8a6b49, 0xd8a82a], c2: [0xf0ece0, 0xe2b02a, 0xb8322a], spec: SP('peque', 'peque-peque', [1.4, 1.95, 9.2], 780, 4.6, .9, { seats: [{ x: 0, y: .4, z: -3.3 }] }), draft: .22, decks: [[0, -.2, .8, 2.75, 1.88, 1.7], [0, -.2, .5, 3.8, .0, -.2], [0, 3.6, .4, .8, .4, -.2]] },

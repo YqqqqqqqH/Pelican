@@ -13,7 +13,8 @@
   - 2026-12-25 起推送失败：本机 GitHub 登录失效（不是网络），等用户重新登录；提交都在本地
   - [x] 独立评审完成，全部条目在 `dev/review/findings.json`
   - [x] 修正第一批完成，结果与遗留在 `dev/review/fix1.json`
-  - [ ] 修正第二批 + 独立验收（工作流 peru-fix-2：古迹与盐田 / 街道与店招 / 人气与各地生存 → 验收 dist/peru.html）。中断后读 `dev/review/resume/*.progress.md` 从断点续做
+  - [x] 修正第二批三路（古迹与盐田 / 街道与店招 / 人气与各地生存）：结果与遗留请求在 `dev/review/fix2.json`
+  - [ ] 独立验收：2026-12-25 按用户要求中途停止（运行 wf_13e21193-20e）。**等用户说"继续"再做**，在此之前不验收、不打包、不更新网页。验收可能已改动部分源码，均保留、未复验；进度看 `dev/review/resume/*.progress.md` 与 `dev/review/` 下的 acc*.mjs
   - [ ] 复验 → `node dev/buildperu.mjs` → 更新网页 → 推送
   - [x] 主程序 src/peru/main.js（模块清单 modules.js，缺的模块自动跳过）、玩家 player.js、天气与季节 weather.js、生存核心 survive.js、采集/合成/建造 items.js + items_def.js、界面与手记 ui*.js。页面 `peru.html`；测试 `MOD=items,survive,ui bash dev/g.sh 前缀 "表达式"…`（shots/g/），生存数值 `bash dev/psurv.sh`
   - [ ] 整合、回归、性能、独立评审、更新网页
