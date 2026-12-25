@@ -12,7 +12,7 @@
   - [x] 玩法四模块 wf_df73e2ae-853 已完成并整合（sound_life.js 车声与街头乐、chum 鱼杂、铁路避让）；`dev/soak.js` 12 地长跑、`dev/snd.js` 声音、`dev/saveload.js` 存档
   - 2026-12-25 起推送失败：本机 GitHub 登录失效（不是网络），等用户重新登录；提交都在本地
   - [x] 独立评审完成，全部条目在 `dev/review/findings.json`
-  - [ ] 修正第一批（工作流 peru-fix-1，四路：玩法与存档 / 性能与内存 / 环境 / 生物人物室内）。中断后看 git diff 与 findings.json 逐条核对
+  - [ ] 修正第一批（工作流 peru-fix-1，四路：玩法与存档 / 性能与内存 / 环境 / 生物人物室内）。2026-12-25 因额度中断过一次，现由 peru-fix-1b 续做；再中断就读 `dev/review/resume/{play,perf,env,life}.progress.md` 与同名 .txt，从断点续做，不要重来
   - [ ] 修正第二批：画面 7、8、9、11、16（昌昌、台阶、马丘比丘、盐田、店招）
   - [ ] 复验 → `node dev/buildperu.mjs` → 更新网页 → 推送
   - [x] 主程序 src/peru/main.js（模块清单 modules.js，缺的模块自动跳过）、玩家 player.js、天气与季节 weather.js、生存核心 survive.js、采集/合成/建造 items.js + items_def.js、界面与手记 ui*.js。页面 `peru.html`；测试 `MOD=items,survive,ui bash dev/g.sh 前缀 "表达式"…`（shots/g/），生存数值 `bash dev/psurv.sh`

@@ -1,0 +1,362 @@
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; ls; ls -la src/peru dev dev/review | head -120; node -e "
+const j=JSON.parse(require('fs').readFileSync('dev/review/findings.json','utf8'));for(const k in j)console.log(k,j[k].findings.length);
+console.log(JSON.stringify(j['性能与内存'],null,1));console.log(JSON.stringify(j['代码与存档'].findings[13],null,1))"
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; wc -l src/peru/main.js docs/peru/*.md; cat dev/g.sh; ls dev/*.mjs; nvidia-smi | tail -25
+   → HANDOFF.md
+dev
+dist
+docs
+game.html
+index.html
+node_modules
+package-lock.json
+package.json
+peru.html
+shots
+src
+tools
+world.html
+dev:
+total 563
+drwxr-xr-x 1 Yqh 197121     0 Dec 25 06:20 .
+drwxr-xr-x 1 Yqh 197121     0 Dec 24 23:42 ..
+-rw-r--r-- 1 Yqh 197121  3222 Dec 22 08:24 CONTRACT.md
+-rw-r--r-- 1 Yqh 197121  2596 Dec 23 13:47 autoplay.mjs
+-rw-r--r-- 1 Yqh 197121   645 Dec 22 15:47 bankmin.mjs
+-rw-r--r-- 1 Yqh 1971
+   →     68 src/peru/main.js
+   445 docs/peru/ARCH.md
+    56 docs/peru/CONTRACT.md
+    43 docs/peru/DESIGN.md
+   476 docs/peru/ECO.md
+   532 docs/peru/LIFE.md
+  1620 total
+#!/bin/bash
+# bash dev/g.sh 前缀 "表达式"… ：在真正的游戏（peru.html?test）里跑，截图拼成 shots/g/前缀.jpg。MOD=roads,flora 只装部分模块
+p=$1; shift; mkdir -p shots/g; rm -f shots/g/$p-*.png; node dev/shot.mjs "peru.html?test&q=${Q:-2}${MOD:+&m=$MOD}" shots/g/$p --wait=60 --timeout=
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/main.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat docs/peru/CONTRACT.md docs/peru/DESIGN.md; cat dev/shot.mjs; wc -c src/peru/*.js src/post.js src/ocean.js src/sky.js; ls dev/review shots/review 2>/dev/null| head -80
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/stream.js src/peru/shade.js src/post.js; cat dev/shot.mjs
+   → // 《喙湾》秘鲁版主程序：装配世界、固定顺序的每帧流程、事件总线、存档、测试钩子。
+import * as THREE from 'three'; import { U, clamp, lerp, smooth, damp } from '../common.js';
+import { createSky } from '../sky.js'; import { createFX } from '../fx.js'; import { createPost } from '../post.js'; import { loadData, createWorld } from './world.js'; import { createTerrain } from './terrain.js'; import { createShade } from './shade.js'; import { createWater } from
+   → # 模块契约（秘鲁版，src/peru/）
+
+坐标：米，+X 东，+Z 南，Y 上，海平面 0，朝向 yaw 前方 = (sin, cos)。世界 x∈[-4800,4800] z∈[-3150,3150]，海拔 -41…1247。
+three r188，原生 ES 模块，无外部资源，一切程序化生成。全部内置材质必须过 `atmosphere(mat, hook, key)`（src/common.js），否则没有雾、楼影、山影、夜灯。自写 ShaderMaterial 拼 GLSL_ATMOS + GLSL_CITY 且 uniforms 用 `...U`。
+
+## 已有（不要改；要改先在回报里说明）
+- `world.js` `createWorld(data)` → world：`heightAt(x,z)` 精确地面；`coarse`（无岩石细节）；`slopeAt`；`cover.{flow,ice,green,for
+   → // 通用分块加载：按镜头距离维护若干级细节的格子，逐帧限时构建，换级时先建新再撤旧，不闪不断。
+// levels: [{ r: 可见半径, size: 格边长, build(cell) → THREE.Object3D | null（可为 generator，yield 处可暂停） }]，r 递增；同一处只显示最细一级。
+import * as THREE from 'three';
+export function createStream({ group, levels, budget = 2.2, hyst = 1.08, onDrop }) {
+  const L = levels.map((l, i) => ({ ...l, i, cells: new Map() })), queue = []; let job = null, px = 1e9, pz = 1e9; const key = (i, j) => i 
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/review; cat perf_run.mjs plib.js cinit.js memhook.js p7.js p4.js p12.js; tail -30 q_p7.txt; cat q_p12.txt
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/urban.js src/peru/urban_geo.js src/peru/urban_mat.js src/peru/interiors_view.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/roads.js src/peru/roads_kit.js src/peru/rural.js; grep -n "wire\|customProgramCacheKey" src/peru/roads_mat.js | cut -c1-600
+   → // 性能评审：node dev/review/perf_run.mjs <注入脚本.js> [--page=peru.html?test] [--size=1920x1080] [--args=..]   （与 shot.mjs 共用两个浏览器名额）
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execSync } from 'node:child_process';
+const LOCK = i => path.join(os.tmpdir(), 'pelican-shot-' + i); let slot = -1; const alive = p => { try { process.kill(
+   → // 道路、街道家具、开敞地、滨海路与码头。入口：createRoads。几何见 roads_surf，材质见 roads_mat，家具见 roads_street / roads_props，广场空地见 roads_open，构筑物见 roads_struct / roads_coast。
+import * as THREE from 'three'; import { createStream } from './stream.js'; import { createNet } from './roads_net.js'; import { createRoadMats } from './roads_mat.js'; import { createSurfer } from './roads_surf.js'; import { makeProps } from './roads_props.js'; import { 
+   → <persisted-output>
+Output too large (49.7KB). Full output saved to: C:\Users\Yqh\.claude\projects\C--Users-Yqh-Desktop-Opus\1aedc201-22f5-4822-aed2-200bceeb98ac\tool-results\byzl1ao10.txt
+
+Preview (first 2KB):
+// 海岸全部建筑：利马各区、坡上棚户、渔港、万查科、河谷镇、绿洲。分四级细节流式加载；构件见 urban_parts，盖法见 urban_plan。
+import * as THREE from 'three'; import { U, rng, smooth } from '../common.js'; import { createStream } from './stream.js'; import { c
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; tail -n +4 src/peru/urban.js; cat src/peru/urban_geo.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/interiors_view.js; tail -c 5000 src/peru/urban_mat.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/flora.js src/peru/flora_field.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/veh_batch.js; cat src/peru/water.js; grep -n "MAXV\|BatchedMesh\|1.4\|maxV" src/peru/fauna_body.js | cut -c1-1500
+   → // 室内看得见的部分：一层楼的网格、烘焙的四路光照图、窗外实景、进屋时把外面收起来
+import * as THREE from 'three'; import { U, clamp, lerp, smooth, damp } from '../common.js'; import { createAtlas, createMaterial, createPaneMaterial, createRoomEnv } from './interiors_kit.js'; import { inside } from './interiors_plan.js';
+const NL = 96, NA = 192, hf = THREE.DataUtils.toHalfFloat;
+export function createView(g) {
+  const { scene, renderer, quality = 2 } =
+   → export function createUrban(ctx) {
+  const { world, renderer, scene, quality = 2, shade } = ctx;
+  const group = new THREE.Group(); group.name = 'urban'; const own = new Set(ownStyles), mats = createMats(createWallTex(renderer, quality), createAtlas(renderer, quality)); const G = new Geo(1 << 17), D = new Geo(1 << 14);
+  const mine = new Map(), CS = 24; for (const b of world.buildings) if (own.has(b.style)) { cons
+   → <persisted-output>
+Output too large (29.5KB). Full output saved to: C:\Users\Yqh\.claude\projects\C--Users-Yqh-Desktop-Opus\1aedc201-22f5-4822-aed2-200bceeb98ac\tool-results\bp6cac10r.txt
+
+Preview (first 2KB):
+// 植被、岩石、散落物、农作物。布点在 flora_place.js，物种在 flora_kinds.js。
+import * as THREE from 'three'; import { U, clamp, lerp, smooth, rng } from '../common.js'; import { createFloraTex } from './flora_tex.js'; import { PROT
+   → // 全部车船一次画完：不透明一批、玻璃一批（BatchedMesh），接触影与灯斑一批。每辆车的漆色、转角、灯、乘客、磨损写在一张小数据贴图里。
+import * as THREE from 'three'; import { U, atmosphere, GLSL_ATMOS, clamp } from '../common.js'; import { Kit, atlas, VSTEP } from './veh_kit.js';
+const NT = 6;
+const VDEF = /* glsl */`
+attribute vec4 aCol, aMat, aPrt; attribute vec3 aPiv; varying vec4 vCol, vMt; varying vec3 vObj, vNl; varying vec2 vAt; flat varying ivec2 vEm; flat varying
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; tail -n +7 src/peru/flora.js | cut -c1-6000
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/flora_field.js; grep -n "bakeImpostors\|class Pool" -A6 src/peru/flora_mat.js | cut -c1-6500
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/modules.js; cat dev/review/q_p14.txt; grep -v "^#   " dev/review/q_p4.txt | head -40; cat dev/review/q_p13.txt | tail -20; sed -n 60,120p src/peru/fauna_body.js | cut -c1-2500; git status --short 2>/dev/null | head -40
+   →   const rocks = rockPools(terrain, group, quality), t3 = performance.now(); console.debug('flora', { tex: t1 - t0 | 0, geo: t2 - t1 | 0, bake: t3 - t2 | 0, imps: NIMP, protos: PROTO.length });
+  // 调试：把全部物种排成行
+  function lineup(x, z, only, rock, impo) { const all = [...pools.flat(), ...rocks.flat(), imp]; for (const q of all) q.n = 0; let i = 0; const a = new Float32Array(8); const L = rock ? RPROTO : PROTO.filter(p 
+   → // 农田地面：每块田铺一层随地形的薄面（翻耕垄沟 + 作物色，从空中能分出田块），田埂、毛渠。按 256 m 分块。
+import * as THREE from 'three'; import { U, atmosphere, clamp } from '../common.js';
+const KB = 256; const HX = h => new THREE.Color(h);
+export function createFields({ world, terrain, group, placer, quality }) { const chunks = new Map(), at = (x, z) => { const k = Math.floor(x / KB) + ',' + Math.floor(z / KB); return chunks.get(k) || chunks.set(k, { P: [], N
+   → // 模块清单与装配顺序。每个模块：make(g) → { init?, step?(dt,I) 逻辑步, update?(dt,camera,pos) 渲染步, flush?(x,z), use?() 按 F, hint?(), save?, load?, group? }
+export const MODULES = [
+  { id: 'roads', make: 'createRoads', say: '铺路', load: () => import('./roads.js') },
+  { id: 'urban', make: 'createUrban', say: '砌起利马', load: () => import('./urban.js') },
+  { id: 'rural', make: 'createRural', say: '垒石墙，扎芦苇', load: () => import('./rural.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; mkdir -p dev/perf; cat dev/review/p2.js; cat dev/review/p8.js dev/review/p13.js; (time node dev/review/perf_run.mjs dev/review/p7.js --init=dev/review/cinit.js --cold=1) > dev/perf/b_p7.txt 2>&1; cat dev/perf/b_p7.txt | cut -c1-900
+   → (async()=>{const o=[];for(const [k,[x,z,yaw,h]] of Object.entries(PL.S)){const y=h?G.world.ground(x,4000,z,1).y+h:undefined;for(const hr of [11,21]){G.player.hp=100;await G.look(x,z,yaw,{h:hr,n:6,y});await PL.settle(40);G.player.hp=100;await new Promise(r=>setTimeout(r,700));const u=parseInt(await smi());await PL.meas(20);const m=await PL.meas(50);console.log('#'+k,hr,'他人占用',u,JSON.stringify(m),G.player.mode);if(hr==
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/perf/st.js <<'E'
+(async()=>{await PL.quiet(20);const mem=async t=>{const h=await heap(1);let tx=0,gb=0;const seen=new Set();const P=G.renderer.properties;console.log('#内存 '+t,JSON.stringify(h),'geo',G.renderer.info.memory.geometries,await smi())};await mem('出生');
+for(const k of ['lima老城','lima航拍','miraflores','barranco','victoria','cerro棚户','puno','belen','pisac']){const [x,z,yaw,h]=PL.S[k];const y=h?G.world.ground(x,4000,z,1).y+h:undefined;for(const hr of (k==='lima老城'||k==='miraflores'?[11,21]:[11])){G.player.hp=100;await G.look(x,z,yaw,{h:hr,n:6,y});await PL.settle(300);G.player.hp=100;const m=await PL.m(40,15);console.log('#'+k,hr,JSO
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; node dev/review/perf_run.mjs dev/review/p4.js > dev/perf/b_p4.txt 2>&1; cut -c1-420 dev/perf/b_p4.txt
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 270,300p src/ocean.js | cut -c1-1800; grep -n "update(\|class Pass\|cube\|pmrem\|PMREM\|fromScene\|fromEquirect" src/sky.js | cut -c1-900; grep -n "hmData\|hmTex\| out\b" src/ocean.js | cut -c1-400
+   → GPU前 2 %, 1230 MiB, 1890 MHz, 6.32 W, 50 锁 1
+#内存 出生 {"js":156,"tot":160,"buf":498} geo 331 8 %, 3853 MiB, 1590 MHz, 10.93 W, 50
+#lima老城 11 {"all10":14.4,"gpu10":7.5,"cpu10":6.3,"all":15.7,"p90":19.7,"cpu":7.1,"cpu90":10.7,"gpu":7.7,"gpu90":8.3,"calls":381,"mtri":3.48,"idle":"2/0"}
+#lima老城 21 {"all10":14.9,"gpu10":8.2,"cpu10":5.9,"all":15.8,"p90":17.8,"cpu":6.8,"cpu90":7.7,"gpu":8.6,"gpu90":10.9,"calls":387,"mtri":3.6
+   → GPU前 2 %, 1484 MiB, 2160 MHz, 14.05 W, 50 锁 1
+#A利马海岸 帧 3594 CPU中位 8.4 p99 14.5 max 34.1 | rAF中位 16.7 >33ms 1 max 67 | CPU>16.6帧 17 | CPU>12ms的首因 {"garage.upd":14,"render":116,"flora.upd":3,"shade":7,"urban.upd":1,"roads.upd":1} 新shader 1
+# 均值 render 3.88, water 0.67, roads.upd 0.64, urban.upd 0.54, flora.upd 0.36, traffic.step 0.20, garage.upd 0.19, fauna.step 0.19, fauna.upd 0.17, sky 0.08
+#    34.1ms raw17 @1m np+0
+   →     const n = HM, st = HS / n, H = new Float32Array(n * n), C = 4, m = n / C + 1, co = new Float32Array(m * m);
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) co[j * m + i] = t.heightAt(hx0 + i * C * st, hz0 + j * C * st);
+    // 只在近岸细采，其余双线性
+    for (let j = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) { const a = co[j * m + i], b = co[j * m + i + 1], c = co[j * m + m + i], d = co[j * m + m + i + 
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat peru.html; grep -n "'ready'\|hasSave\|g\.start\|title\|睁开眼" src/peru/ui.js | cut -c1-1800; grep -rn "\.goto(" src/peru --include=*.js | grep -v "^src/peru/main.js" | cut -c1-50; grep -rno "attributes\.[a-zA-Z]*\.array\|\.setFromObject\|\.fade\b[^;]\{0,60\}" src/peru src/game --include=*.js | cut -c1-200; grep -n "setUni\|opts" src/peru/ui.js | cut -c1-300 | head; ls node_modules/three/build; grep -n "forceSinglePass === false" node_modules/three/src/renderers/WebGLRenderer.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "function flush\|flush" src/peru/{items,garage,people,fauna,traffic,survive,interiors,sound,ui}.js | cut -c1-60; grep -no "flush *([a-z, ]*) *{[^}]*}" src/peru/*.js | cut -c1-300; grep -no ".\{300\}g.goto(.\{200\}" src/peru/{survive,ui,interiors,garage,traffic}.js; sed -n 55,75p src/sky.js | cut -c1-1500; sed -n 425,470p src/sky.js | cut -c1-2500
+   → <!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>喙湾</title><meta name="claude:search" content="《喙湾·秘鲁》是一款在浏览器里玩的 3D 开放世界生存游戏。你是一只翅膀受伤的秘鲁鹈鹕，在以真实秘鲁为原型的世界里求生：利马老城与渔港、沙丘绿洲、安第斯高原、冰川、云雾林和亚马逊。">
+<style>html,body{margin:0;height:100%;background:#0b1420;overflow:hidden;overscroll-behavior:none;color:#fff;font-family:"PingF
+   → src/peru/items.js:74:  it.flush = () => { cT = 0; for (let i
+src/peru/garage.js:66:  function flush(x, z) { near.length =
+src/peru/garage.js:69:  return { props, h32, board() { const
+src/peru/people.js:158:    flush() { for (const sc of [...ac
+src/peru/fauna.js:14:  X.herd = (b, x, z) => { for (const m 
+src/peru/fauna.js:34:      K.slots.forEach((s, i) => { s.d =
+src/peru/fauna.js:62:    flush() { for (const G of [..
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/perf/fl.js <<'E'
+(async()=>{G.paused=false;G.started=true;for(const k of ['lima老城','miraflores','pisac','雨林maloca','belen','puno','lima老城']){const [x,z,yaw]=PL.S[k];const T={},w=[];for(const m of G.modN)if(G[m].flush){const f=G[m].flush;w.push([m,f]);G[m].flush=(...a)=>{const t=performance.now();f(...a);T[m]=Math.round(performance.now()-t)}}const t=performance.now();G.goto(x,z,yaw);const a=performance.now()-t;G.frame(1/60);const b=performance.now()-t-a;for(const [m,f] of w)G[m].flush=f;console.log('#'+k,'goto',a|0,'首帧',b|0,JSON.stringify(T));await new Promise(r=>setTimeout(r,300))}
+console.log('#并行编译',!!PL.gl.getExtension('KHR_parallel_sh
+   → GPU前 0 %, 750 MiB, 210 MHz, 2.85 W, 44 锁 0
+#lima老城 goto 1532 首帧 1394 {"roads":827,"urban":455,"rural":5,"flora":231,"items":1,"garage":4,"people":4,"fauna":2,"traffic":3,"interiors":0}
+#miraflores goto 731 首帧 86 {"roads":421,"urban":212,"rural":2,"flora":89,"items":1,"garage":2,"people":2,"fauna":2,"traffic":1,"interiors":0}
+#pisac goto 962 首帧 76 {"roads":338,"urban":8,"rural":333,"flora":275,"items":1,"garage":1,"pe
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/stream.js'; s=open(p,encoding='utf8').read()
+def r(a,b):
+    global s
+    assert s.count(a)==1,(s.count(a),a[:60]); s=s.replace(a,b)
+r("import * as THREE from 'three';\n","""import * as THREE from 'three';
+// 预上传：新格子先借一个 1×1 画布把顶点分帧送进显存再露面，免得好几格同一帧首次绘制时一起上传。逐个属性送，每帧有字节上限；
+// 送完就丢掉内存里的数组（userData.keep 列出还要改的属性）。
+const TINY = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), PG = new THREE.BufferGeometry(), PS = new THREE.Scene(), PC = new THREE.Camera(), PX = new THREE.Mesh(PG, new THREE.MeshBasicMaterial({ colorWrite: false, depthTest: false, depthWrite: false })); PX.frustumCulled = false; PS.add(PX); PG.setDraw
+   → src/peru/stream.js:0
+src/peru/main.js:0
+src/peru/roads.js:17:  const stream = createStream({ group, budget: 1.6, levels:
+src/peru/rural.js:12:  const stream = createStream({ group, budget: 2, levels: S
+src/peru/stream.js:11:export function createStream({ group, levels, budget = 2.2
+src/peru/urban.js:17:  const RR = quality > 1 ? [46, 120, 400, 3400] : quality ?
+node_modules/three/src/renderers/webgl/WebGLAttributes.j
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+def ed(p,L):
+    s=open(p,encoding='utf8',newline='').read()
+    for a,b in L:
+        assert s.count(a)==1,(p,s.count(a),a[:60]); s=s.replace(a,b)
+    open(p,'w',encoding='utf8',newline='').write(s)
+ed('src/peru/stream.js',[("PG.setDrawRange(0, 3);","PG.setDrawRange(0, 0);")])
+ed('src/peru/roads.js',[("createStream({ group, budget: 1.6,","createStream({ group, renderer, budget: 1.6,"),
+ ("flush(x, z) { stream.flush(x, z); }, street","flush(x, z) { stream.flush(x, z); }, warm: (x, z, ms) => stream.warm(x, z, ms), street")])
+ed('src/peru/rural.js',[("createStream({ group, budget: 2,","createStream({ group, renderer, budget: 2,"),
+ ("f
+   → 141:  const wire = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 
+0 {"b":"centro","y":67.9,"mode":"foot","tris":3298132,"calls":375}
+[error] ui.update ReferenceError: Cannot access 'key' before initialization
+    at http://127.0.0.1:5178/src/peru/ui.js:59:141
+    at Array.forEach (<anonymous>)
+    at ui.update (http://127.0.0.1:5178/src/peru/ui.js:59:88)
+    at safe (http://127.0.0.1:5178/src/peru/main
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 11,13p src/peru/interiors.js | cut -c1-2200; grep -n "\.getX(\|\.getY(\|\.getXYZ\|applyMatrix4\|new THREE.Raycaster\|toNonIndexed" src/peru/*.js src/game/{snap,cam,effects,vehphys,interiors*}.js | cut -c1-140
+   →   // ── 门上的招牌说了算：扫门边 5 米内的招牌贴图 ──
+  function sign(b) { if (b._sg !== undefined) return b._sg; if (!b.shop || !g.urban?.mats?.decal) return null; let best = null, bd = 30, seen = 0; const A = AT.board; if (!A?.length) return null; g.urban.group.traverse(m => { if (!m.isMesh || m.material !== g.urban.mats.decal || !m.visible) return; const bs = m.geometry.boundingSphere, uv = m.geometry.attributes.uv, po = m.geometry.a
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/urban.js'; s=open(p,encoding='utf8',newline='').read()
+a="const d = D.build(mats.decal); "; assert s.count(a)==1; s=s.replace(a,a+"d.geometry.userData.keep = ['position', 'uv']; /* 室内要扫招牌贴图 */ ")
+open(p,'w',encoding='utf8',newline='').write(s)
+E
+sed -n 25,75p node_modules/three/src/renderers/webgl/WebGLAttributes.js; sed -n 1395,1480p node_modules/three/src/renderers/WebGLRenderer.js; grep -n "compileAsync = \|this.compile = " -A75 node_modules/three/src/renderers/WebGLRenderer.js | sed -n 1,140p
+   → 			type = gl.HALF_FLOAT;
+
+		} else if ( array instanceof Uint16Array ) {
+
+			type = gl.UNSIGNED_SHORT;
+
+		} else if ( array instanceof Int16Array ) {
+
+			type = gl.SHORT;
+
+		} else if ( array instanceof Uint32Array ) {
+
+			type = gl.UNSIGNED_INT;
+
+		} else if ( array instanceof Int32Array ) {
+
+			type = gl.INT;
+
+		} else if ( array instanceof Int8Array ) {
+
+			type = gl.BYTE;
+
+		} else if ( array instanceof Uint8Arra
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -no "OPT = .\{60\}" src/peru/ui.js; grep -no "createView(g).\{80\}\|api = {.\{200\}" src/peru/interiors.js | head; grep -n "export function createRoomEnv" -A3 src/peru/interiors_kit.js | cut -c1-900; grep -no "SM = [^;]*;\|STRIPS = [^;]*\|samples[^,]*,\|mapSize[^;]*;" src/sky.js; grep -n "function update" -A22 src/ocean.js | cut -c1-900; grep -no "new Pass\|\.mat(" src/peru/*_tex.js src/peru/{shade,water,terrain,flora_mat,rural_tex,roads_mat,interiors_kit,people_mat}.js src/{ocean,sky}.js | sort | uniq -c | sort -rn | head -50; git log --oneline | head -3
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; ls src/*.js; cat src/peru/flora_tex.js | cut -c1-260 | tail -40; grep -n "pass\.\|renderer" src/peru/rural_tex.js src/peru/roads_mat.js src/peru/urban_tex.js src/peru/terra_tex.js src/peru/interiors_kit.js| cut -c1-500
+   → 4:OPT = 'huiwan-peru-opt', KEYS = [['WASD', '走、游、转向'], [
+5:createView(g), B = new Buf(70000), P = new Buf(400), marks = assign(W), api = { floor: 0, RY:
+190:export function createRoomEnv(renderer, quality) { const s = new THREE.Scene(), B = (c, k, x, y, z, a, b, d, side = THREE.FrontSide) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScal
+   → src/audio.js
+src/bike.js
+src/camera.js
+src/common.js
+src/fx.js
+src/main.js
+src/ocean.js
+src/pelican.js
+src/post.js
+src/rider.js
+src/sky.js
+src/terrain.js
+src/track.js
+  const cta = new THREE.CanvasTexture(a.canvas), ctn = new THREE.CanvasTexture(n.canvas); for (const t of [cta, ctn]) { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = true;
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; git diff --stat; git diff src/peru/main.js | head -60; python - <<'E'
+def ed(p,L):
+    s=open(p,encoding='utf8',newline='').read()
+    for a,b in L:
+        assert s.count(a)==1,(p,s.count(a),a[:70]); s=s.replace(a,b)
+    open(p,'w',encoding='utf8',newline='').write(s)
+ed('src/sky.js',[
+("this.scene.matrixWorldAutoUpdate = false; }\n  mat(frag, uniforms, defines = {}, extra = {}) { return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, ...extra }); }",
+"this.scene.matrixWorldAutoUpdate = false; this.pre = new THREE.Scene(); this.pre.add(this.pm = new THREE.Mesh(g)); }\n  /
+   →  src/common.js          |  31 ++++++--
+ src/game/input.js      |   7 +-
+ src/peru/fauna_ai.js   |   2 +-
+ src/peru/fauna_body.js | 208 ++++++++++++++++++++++++-------------------------
+ src/peru/fauna_kit.js  |  67 ++++++++--------
+ src/peru/fauna_mat.js  | 105 +++++++++++++------------
+ src/peru/fauna_quad.js | 198 +++++++++++++++++++++++++---------------------
+ src/peru/garage.js     |  17 ++--
+ src/peru/interiors.
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -no ".\{80\}画质.\{260\}" src/peru/ui.js; sed -n 20,28p src/peru/main.js | cut -c1-900; sed -n 44,95p src/peru/main.js
+   → 40:'高']]) { const o = E('option', '', sq, n); o.value = v; } sq.value = q0; row('画质', sq); const qn = E('div', 'hid', par); E('span', 'dim', qn, '重新载入后才变。　'); btn(qn, 'bt', '现在就换', () => { if (g.started && !g.save()) return ui.toast('这里记不住，重新载入会丢掉这一只。先把手记抄走', { dur: 5 })
+  const modN = [], bad = {}; const safe = (k, f, ...a) => { const m = g[k]; if (!m?.[f]) return; try { return m[f](...a); } catch (e) { if (!bad[k +
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "function getDepthMaterial" -A75 node_modules/three/src/renderers/webgl/WebGLShadowMap.js; grep -n "function renderObject" -A60 node_modules/three/src/renderers/webgl/WebGLShadowMap.js; grep -n "new RawShader\|_depthMaterial\b.*=" node_modules/three/src/renderers/webgl/WebGLShadowMap.js; grep -n "this.isReady" -A20 node_modules/three/src/renderers/webgl/WebGLProgram.js; sed -n 34,42p src/peru/ui.js | cut -c1-1200
+   → 431:	function getDepthMaterial( object, material, light, type ) {
+432-
+433-		let result = null;
+434-
+435-		const customMaterial = ( light.isPointLight === true ) ? object.customDistanceMaterial : object.customDepthMaterial;
+436-
+437-		if ( customMaterial !== undefined ) {
+438-
+439-			result = customMaterial;
+440-
+441-		} else {
+442-
+443-			result = ( light.isPointLight === true ) ? _distanceMaterial : _depthMaterial;
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > src/peru/warm.js <<'E'
+// 启动预热与画面档位：着色器边建模块边交给驱动编、分帧传送、按 GPU 实测时间升降分辨率。
+import * as THREE from 'three';
+// 显卡名 → 档位。核显和软件渲染不给最高档
+export const guessQ = (gpu, mobile) => mobile || /SwiftShader|Basic Render|llvmpipe/i.test(gpu) ? 0 : /Intel.*(HD|UHD|Iris)/i.test(gpu) || /Intel.*Arc(?!.*\b[AB]\d{3}M?\b)/i.test(gpu) || /Radeon(\(TM\))?\s+((RX )?Vega \d{1,2}\s+|\d{3}M\s+)?Graphics/i.test(gpu) || /Mali|Adreno|PowerVR/i.test(gpu) ? 1 : 2;
+
+// ── 着色器预编 ──
+const SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+export function createKick({ renderer, scene, camera, target }) {
+  const 
+   → (Bash completed with no output)
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "tHgt" src/peru/*.js | cut -c1-420; grep -n "shade?*\.refresh\|refresh()\|blockers\b" src/peru/*.js | grep -v "^src/peru/shade" | cut -c1-60; git diff src/peru/water.js src/peru/terrain.js| grep "^[+-]" | cut -c1-500 | head -40
+   → src/peru/shade.js:7:  const mF = pass.mat(/* glsl */`varying vec2 vUv; uniform highp sampler2D tHgt; uniform vec3 uD; uniform vec2 uSz; void main(){ float l = max(length(uD.xz), 1e-3), k = max(uD.y, .015) / l; vec2 d = uD.xz / l / uSz; float s = -200., g = 0., t = 9.; for (int i = 0; i < 170; i++) { float dr = t * k; if (dr > 1300. || t > 5200.) break; vec2 u = vUv + d * t; if (any(lessThan(u, vec2(0.))) || any(great
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import re
+def load(p): return open(p,encoding='utf8',newline='').read()
+def save(p,s): open(p,'w',encoding='utf8',newline='').write(s)
+def rep(s,a,b):
+    assert s.count(a)==1,(s.count(a),a[:90]); return s.replace(a,b)
+# ---- shade
+p='src/peru/shade.js'; s=load(p)
+s=rep(s,"const tHL = new THREE.DataTexture(world.data.H, NX, NZ, THREE.RedFormat, THREE.FloatType); tHL.minFilter = tHL.magFilter = lin; tHL.needsUpdate = true; mF.uniforms.tHgt.value = tHL;","const tHL = terrain.uniforms.tHgt.value; tHL.minFilter = tHL.magFilter = lin; tHL.needsUpdate = true; mF.uniforms.tHgt.value = tHL; // 和地形共用一张（地形只用 texelFetch，改过滤方式不影响它）")
+a=s.index("
+   → 6:  const imps = PROTO.filter(p => p.d.c === 'T').map(p => ({ geo: p.geo, r1: p.R1, far: p.far })); bakeImpostors(renderer, tex, imps, quality > 1 ? 128 : 64); const ig = new THREE.BufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+def load(p): return open(p,encoding='utf8',newline='').read()
+def save(p,s): open(p,'w',encoding='utf8',newline='').write(s)
+def rep(s,a,b):
+    assert s.count(a)==1,(s.count(a),a[:90]); return s.replace(a,b)
+p='src/peru/veh_batch.js'; s=load(p)
+a=s.index("  function fin([t, l], r) {"); b=s.index(" const now = (t, l) =>")
+s=s[:a]+"""  // 收尾也分步：出几何 → 进大缓冲 → 玻璃，各占一步
+  function* fin([t, l], r) { const g = r.K.geo(), n = r.K.P.length / 3; yield; const o = { b: put(B, g, cb, ub, c => cb = c), g: NOG, tris: r.K.tris, n }; ub += n; if (r.G && r.G !== r.K && r.G.tris) { yield; const h = r.G.geo(); yield; o.g = put(G, h, cg, ug, c => cg = c);
+   → Traceback (most recent call last):
+  File "<stdin>", line 32, in <module>
+  File "<stdin>", line 4, in rep
+AssertionError: (0, 'uniforms: u, depthTest: false, depthWrite: false });\n')
+0 {"b":"centro","y":67.9,"mode":"foot","tris":3355347,"calls":375}
+1 {"开头":238,"展开地图":558,"点亮天空":797,"隆起安第斯":430,"放进太平洋":1048,"铺路":1040,"砌起利马":709,"垒石墙，扎芦苇":1271,"种下雨林":1398,"潮水带来些东西":28,"发动老车":279,"人们醒来":339,"放出走兽":1016,"堵车":76,"饿
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -c $'\r' src/post.js src/ocean.js src/sky.js; grep -n "const M = " src/post.js | cat -A | cut -c1-250; git diff src/post.js | head
+   → src/post.js:0
+src/ocean.js:0
+src/sky.js:0
+15:  const M = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });$
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/perf/ed.py <<'E'
+def load(p): return open(p,encoding='utf8',newline='').read()
+def save(p,s): open(p,'w',encoding='utf8',newline='').write(s)
+def rep(s,a,b):
+    assert s.count(a)==1,(s.count(a),a[:90]); return s.replace(a,b)
+def ed(p,L):
+    s=load(p)
+    for a,b in L: s=rep(s,a,b)
+    save(p,s)
+E
+cat > /tmp/p.py <<'E'
+import sys; sys.path.insert(0,'dev/perf'); from ed import *
+p='src/post.js'; s=load(p)
+s=rep(s,"export function createPost(renderer, camera) {","// quality 不给就和从前一样：4 倍 MSAA。0 档不用 MSAA，改在最后做一次 FXAA；1 档 2 倍\nexport function createPost(renderer, camera, { quality = 2 } = {}) {")
+s=rep(s,"samples: 4 });","samples: [0, 2, 4][q
+   → Traceback (most recent call last):
+  File "C:\Users\Yqh\AppData\Local\Temp\p.py", line 5, in <module>
+    s=rep(s,"uniforms: u, depthTest: false, depthWrite: false });\n","uniforms: u, depthTest: false, depthWrite: false }); // 建好就让驱动开始编\n  const precompile = l => { for (const m of l) { quad.material = m; renderer.compile(sc, cam); } };\n")
+      ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+s=open('src/post.js',encoding='utf8',newline='').read(); i=s.index('const M = '); print(repr(s[i:i+170]), type(s))
+E
+   → 'const M = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });\r\n  const mAO = M(COMMON + `\r\n  ' <class 'str'>
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/perf/ed.py <<'E'
+# 小段替换：保持文件原来的换行符
+import re
+def load(p): return open(p,encoding='utf8',newline='').read().replace('\r\n','\n')
+def save(p,s):
+    crlf=open(p,encoding='utf8',newline='').read().count('\r\n')>3
+    s=s.replace('\r\n','\n'); open(p,'w',encoding='utf8',newline='').write(s.replace('\n','\r\n') if crlf else s)
+def rep(s,a,b):
+    assert s.count(a)==1,(s.count(a),a[:90]); return s.replace(a,b)
+def ed(p,L):
+    s=load(p)
+    for a,b in L: s=rep(s,a,b)
+    save(p,s)
+E
+python /tmp/p.py; python - <<'E'
+import sys; sys.path.insert(0,'dev/perf'); from ed import *
+import glob
+for p in glob.glob('src/peru/*.js')+['src/post.js','src/oce
+   → src/peru\interiors_view.js 41 43
+src/peru\veh_batch.js 74 76
+Command did not complete within its 200s timeout and was moved to the background (ID: bbrnvsdci). Output is being written to: C:\Users\Yqh\AppData\Local\Temp\claude\6bceae45a24e1d76\1aedc201-22f5-4822-aed2-200bceeb98ac\tasks\bbrnvsdci.output. If it exits while you are still working you will be notified, but it is terminated when you give your final respons
+【跑】sleep 45; cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cut -c1-1200 dev/perf/a_p7.txt; for i in 0 1; do cat /tmp/pelican-shot-$i 2>/dev/null; done; node -e "const os=require('os'),fs=require('fs');for(const i of [0,1]){try{const p=+fs.readFileSync(os.tmpdir()+'/pelican-shot-'+i,'utf8');let a=1;try{process.kill(p,0)}catch{a=0}console.log(i,p,a)}catch(e){console.log(i,'空')}}"
+   → GPU前 0 %, 3209 MiB, 330 MHz, 5.15 W, 47 锁 1
+[err] TypeError: Cannot read properties of undefined (reading 'r')
+    at sky_ (http://127.0.0.1:5178/src/peru/softshadow.js:28:32)
+    at t (http://127.0.0.1:5178/src/peru/softshadow.js:28:166)
+    at Object.update (http://127.0.0.1:5178/src/peru/softshadow.js:28:259)
+    at frame (http://127.0.0.1:5178/src/peru/main.js:68:10)
+    at boot (http://127.0.0.1:5178/src/peru/ma
+【说】You've hit your 5-hour limit · resets 10:50am (Asia/Shanghai)

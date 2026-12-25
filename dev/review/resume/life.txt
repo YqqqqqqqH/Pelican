@@ -1,0 +1,716 @@
+【说】先读评审条目和契约。
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python -X utf8 -c "
+import json;d=json.load(open('dev/review/findings.json',encoding='utf-8'))
+print(d.keys())
+f=d['画面']['findings']
+for i in (4,6,10,14): print(i,json.dumps(f[i-1],ensure_ascii=False,indent=1))
+print({k:v for k,v in d['画面'].items() if k!='findings'})
+"; wc -l src/peru/*.js | sort -n | tail -90; cat dev/g.sh; ls dev docs/peru; wc docs/peru/*
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "^#" docs/peru/CONTRACT.md docs/peru/DESIGN.md; cat dev/g.mjs 2>/dev/null | head -80; git log --oneline | head -5; git status --short | head; nvidia-smi | head -30
+   → dict_keys(['新手实玩', '画面', '代码与存档', '性能与内存'])
+4 {
+ "title": "离主角十几米以外的动物和人没有影子，像浮在地面上",
+ "severity": "重要",
+ "evidence": "纳斯卡台地，16 点，羊群按 6–36 米排开。距玩家 30.4 米的羊脚下完全没有影子（art8-2.png），12.3 米的羊有（art8-1.png）；两只的 b.y 都等于地面高度，不是悬空。原因：main.js 第 53 行 sky.setExtent 在地面时取 14，第 53–54 行把阴影中心放在玩家前方 5 米，所以只覆盖玩家周围约 ±14 米。shade.js 的远处阴影只算地形、建筑和登记过的遮挡物，不含活物。关于“错开”：主角的腿影一直连到脚底，只是很淡（art10-0.png、art9-12.png）；美洲狮后脚与影子有一小段空隙，看起来是坡面上脚没贴地（art
+   → docs/peru/CONTRACT.md:1:# 模块契约（秘鲁版，src/peru/）
+docs/peru/CONTRACT.md:6:## 已有（不要改；要改先在回报里说明）
+docs/peru/CONTRACT.md:16:## 每个渲染模块的形状
+docs/peru/CONTRACT.md:24:## 性能预算（RTX 4060 Laptop，1440p 级；整帧 ≤ 14 ms）
+docs/peru/CONTRACT.md:27:## 预览与检查
+docs/peru/CONTRACT.md:33:## 写法
+docs/peru/CONTRACT.md:37:# 玩法模块契约（src/peru/main.js 装配）
+docs/peru/CONTRACT.md:43:## 谁要提供什么（别人会用 `?.` 调）
+docs/peru/CONTRACT.md:51:## 事件
+docs/peru/CONTRACT.md:5
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; wc -c src/peru/{fauna*,people*,interiors*,shade,main}.js; cat docs/peru/CONTRACT.md; cat src/peru/main.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/fauna_quad.js src/peru/fauna_kit.js src/peru/fauna_mat.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/fauna_body.js src/peru/fauna.js src/peru/fauna_geo.js src/peru/shade.js 2>&1
+   →  31703 src/peru/fauna.js
+ 55198 src/peru/fauna_ai.js
+ 41659 src/peru/fauna_bird.js
+ 28355 src/peru/fauna_body.js
+ 19385 src/peru/fauna_data.js
+  8637 src/peru/fauna_kit.js
+ 14708 src/peru/fauna_mat.js
+ 26958 src/peru/fauna_misc.js
+ 34744 src/peru/fauna_quad.js
+ 28093 src/peru/fauna_swarm.js
+ 54855 src/peru/people.js
+ 11732 src/peru/people_body.js
+  3611 src/peru/people_dbg.js
+ 11938 src/peru/people_ev.js
+ 35074 src/p
+   → Exit code 1
+// 动物的身体：全部物种×三级 LOD 进一个 BatchedMesh（主画面 1 次、阴影 1 次绘制），姿态在 CPU 上算成 24 根骨写进贴图。
+// 中远两级开机建好；近景那级第一次靠近时分帧建（每帧 ≤ 2 ms）。鸟有站、飞两份几何，看 b.air 换。
+import * as THREE from 'three'; import { clamp, lerp, smooth, damp } from '../common.js'; import { NB } from './fauna_kit.js'; import { quad, QUAD } from './fauna_quad.js'; import { bird, BIRD } from './fauna_bird.js'; import { MISC } from './fauna_misc.js'; import { faun
+   → <persisted-output>
+Output too large (56.7KB). Full output saved to: C:\Users\Yqh\.claude\projects\C--Users-Yqh-Desktop-Opus\1aedc201-22f5-4822-aed2-200bceeb98ac\tool-results\by07gsbmx.txt
+
+Preview (first 2KB):
+// 兽类：尺寸都以肩高为 1，再乘实际肩高（米）。T 躯干与颈的侧影 [z, 上沿, 下沿, 半宽]，Hd 头 / J 下颌（相对头关节 hd）。
+import { Beast, FK, both, mir, nr } from './fauna_kit.js'; import { lerp, smooth, clamp } from '../common.js';
+const S = Math.sin, C = 
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_quad.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_kit.js
+   → 1	// 兽类：尺寸都以肩高为 1，再乘实际肩高（米）。T 躯干与颈的侧影 [z, 上沿, 下沿, 半宽]，Hd 头 / J 下颌（相对头关节 hd）。
+2	import { Beast, FK, both, mir, nr } from './fauna_kit.js'; import { lerp, smooth, clamp } from '../common.js';
+3	const S = Math.sin, C = Math.cos, PI = Math.PI, abs = Math.abs, bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+4	export function* quad(L, d) { const H = d.H, B = new Beast(L, d.seed || 3), { g } = B, st = (q, b) => [q[0] *
+   → 1	// 动物几何工具（自 src/game/fauna_geo.js 分出）：躯干放样、肢体、鳍、耳、眼、毛簇、羽片都往同一份顶点流里写。
+2	// +Z 朝前，+X 是自身左侧，静止姿态所有骨骼为单位阵。建造函数是生成器，每 yield 一次可以让出一帧。
+3	import { Geo, interp } from '../game/birds_geo.js'; import { clamp, lerp, smooth, rng } from '../common.js';
+4	export { interp }; export const NB = 24, FK = { FUR: 0, TUFT: 1, FEATHER: 2, SCALE: 3, WET: 4, EYE: 5, SHELL: 6, HORN: 7, MOUTH: 8, SNAKE: 9, SKIN: 10, WING: 11 };
+5	const PI =
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_mat.js
+   → 1	// 动物的一份超级材质（自 src/game/fauna_mat.js 分出）：皮毛/毛簇/羽片/鳞甲/湿皮/眼/壳/角/口腔/蛇鳞/裸皮。骨骼与个体参数取自 tFa（每只一行）。
+2	// 个体参数：A rgb 染色 a 白粪；B 种子 眨眼 湿 油；D 花斑量 斑色(1 白 0 黑) 身长 虹彩
+3	import * as THREE from 'three'; import { atmosphere } from '../common.js'; import { NB } from './fauna_kit.js';
+4	export const FQ = NB * 3, FW = FQ + 3; // 参数：0 rgb 染色 + 白弹；1 种子 眨眼 湿 油；2 变体 …
+5	const VERT = /* glsl */`
+6	uniform highp sampler2D tFa; attribute vec4
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_quad.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_kit.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_mat.js
+   → 1	// 兽类：尺寸都以肩高为 1，再乘实际肩高（米）。T 躯干与颈的侧影 [z, 上沿, 下沿, 半宽]，Hd 头 / J 下颌（相对头关节 hd）。
+2	import { Beast, FK, both, mir, nr } from './fauna_kit.js'; import { lerp, smooth, clamp } from '../common.js';
+3	const S = Math.sin, C = Math.cos, PI = Math.PI, abs = Math.abs, bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+4	export function* quad(L, d) { const H = d.H, B = new Beast(L, d.seed || 3), { g } = B, st = (q, b) => [q[0] *
+   → 1	// 动物几何工具（自 src/game/fauna_geo.js 分出）：躯干放样、肢体、鳍、耳、眼、毛簇、羽片都往同一份顶点流里写。
+2	// +Z 朝前，+X 是自身左侧，静止姿态所有骨骼为单位阵。建造函数是生成器，每 yield 一次可以让出一帧。
+3	import { Geo, interp } from '../game/birds_geo.js'; import { clamp, lerp, smooth, rng } from '../common.js';
+4	export { interp }; export const NB = 24, FK = { FUR: 0, TUFT: 1, FEATHER: 2, SCALE: 3, WET: 4, EYE: 5, SHELL: 6, HORN: 7, MOUTH: 8, SNAKE: 9, SKIN: 10, WING: 11 };
+5	const PI =
+   → 1	// 动物的一份超级材质（自 src/game/fauna_mat.js 分出）：皮毛/毛簇/羽片/鳞甲/湿皮/眼/壳/角/口腔/蛇鳞/裸皮。骨骼与个体参数取自 tFa（每只一行）。
+2	// 个体参数：A rgb 染色 a 白粪；B 种子 眨眼 湿 油；D 花斑量 斑色(1 白 0 黑) 身长 虹彩
+3	import * as THREE from 'three'; import { atmosphere } from '../common.js'; import { NB } from './fauna_kit.js';
+4	export const FQ = NB * 3, FW = FQ + 3; // 参数：0 rgb 染色 + 白弹；1 种子 眨眼 湿 油；2 变体 …
+5	const VERT = /* glsl */`
+6	uniform highp sampler2D tFa; attribute vec4
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_body.js
+   → 1	// 动物的身体：全部物种×三级 LOD 进一个 BatchedMesh（主画面 1 次、阴影 1 次绘制），姿态在 CPU 上算成 24 根骨写进贴图。
+2	// 中远两级开机建好；近景那级第一次靠近时分帧建（每帧 ≤ 2 ms）。鸟有站、飞两份几何，看 b.air 换。
+3	import * as THREE from 'three'; import { clamp, lerp, smooth, damp } from '../common.js'; import { NB } from './fauna_kit.js'; import { quad, QUAD } from './fauna_quad.js'; import { bird, BIRD } from './fauna_bird.js'; import { MISC } from './fauna_misc.js'; import { faunaMater
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/shade.js; cat src/sky.js | head -c 9000; cat dev/sheet.py; head -c 5000 dev/shot.mjs; cat src/peru/modules.js; cat dev/review/art5.sh dev/review/art8.sh dev/review/art6.sh dev/review/art_s.js; git status --short src
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_geo.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_mat.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_wear.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_body.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_spec.js
+   → // 两级阴影图 + 夜间照度滚动窗：tFar = 全图山体自遮挡；tShade = 镜头周围 1 km、1 m 精度（地形+楼）；tCity = 同窗口的灯光照度。
+import * as THREE from 'three'; import { U } from '../common.js'; import { Pass } from '../sky.js'; import { GLSL_HEIGHT, GLSL_DETAIL } from './terrain.js';
+export function createShade({ renderer, world, terrain, quality = 2 }) {
+  const pass = new Pass(renderer), S = 1024, W = quality > 1 ? 1024 : 1280, { NX, NZ, CELL, X0, Z0 } = wor
+   → 1	// 秘鲁人的几何（自 src/game/people_geo.js 分出）：写实比例的身体 + 现代便装零件；传统件、劳作工具、节日行头在 people_wear.js。每个零件只搭一次，按人群拼装。
+2	// 静止姿态 = 双臂下垂 50° 的 A 字站姿，骨骼静止旋转全为单位阵；胖瘦高矮靠骨骼缩放与顶点形变，不另做模型。
+3	import * as THREE from 'three'; import { clamp, lerp, smooth, rng } from '../common.js'; import { Geo as Geo0, interp } from '../game/birds_geo.js';
+4	// 远档的盒子：四边形截面要转 45°，不然会变成菱形
+5	export class Geo extends Geo0 { box(cx, cy, cz, w, h, d, o = {}) { if
+   → 1	// 人群引擎：一个 BatchedMesh（主画面 1 次绘制 + 阴影 1 次），每人一行骨骼与外观写进 DataTexture。逻辑（谁在哪、在干什么）由 people.js 给。
+2	import * as THREE from 'three'; import { U, clamp, lerp, smooth, damp } from '../common.js'; import { HR, NB, assemble, dropParts } from './people_geo.js'; import './people_wear.js'; import { peopleMaterials, QP, QV, WID } from './people_mat.js'; import { PROTO, KINDS, person, GAIT, HATS } from './people_spec.js';
+3	impo
+   → 1	// 秘鲁各地的人：原型（共用一套几何的骨肉与衣柜）与身份（某地某行当的人怎么穿）。外观完全由 (身份, 种子) 决定。
+2	// 比例依据：绝大多数人平日穿现代衣服；披风、多层裙、毛线耳帽主要出现在高地集市、织造村与节日里。
+3	import { lerp, rng } from '../common.js';
+4	const SK = { c: [['#c4926c', 5], ['#b58460', 6], ['#a57350', 5], ['#d6ab88', 3], ['#8b5c3e', 2.4], ['#64402a', 1.1], ['#e0bb9b', 1.6]], a: [['#a9734f', 5], ['#9b6545', 5], ['#8a573a', 3], ['#b47f5a', 2.5]], s: [['#ad7953', 4], ['#9f6b48', 5], ['#8d5c3c', 3]]
+   → 1	// 秘鲁衣着与随身物：背布、多层裙、披风、各地帽子、赤脚与轮胎凉鞋、节日行头、劳作工具。全部挂进 people_geo 的零件柜。
+2	import { clamp, lerp, smooth } from '../common.js'; import { interp } from '../game/birds_geo.js';
+3	import { PARTS, PK, BN, HR, V, cylz, shell, ring, bodyW, onTorso, hair, hline, headPt, dirOf, ga, pw, quad, AA, CA, SA } from './people_geo.js';
+4	const { PI, sin, cos, abs, max, min, sqrt, hypot } = Math, HC = HR.hc, TAU = PI * 2, h3 = [0, 0, 0], 
+   → 1	// 秘鲁人的材质（自 src/game/people_mat.js 分出）：一份着色器画皮肤/五官/头发/布料。加了背布、裙边、披风、毛线帽等织纹，高原晒红的脸颊，各地的鞋面土色。
+2	// 骨骼姿态与个体参数都从 tP 取（每人一行）。
+3	import * as THREE from 'three'; import { U, atmosphere, GLSL_NOISE } from '../common.js'; import { NB, CA, SA } from './people_geo.js';
+4	export const QP = NB * 3, QV = QP + 8, WID = QV + 8;
+5	// 贴花图集 4×4：字、标、书页、黑板、报纸。全是画出来的
+6	// 地方色：脸颊的红、鞋面的土（main 每次换地区时改）
+7	export const PU = { uCheek: { value
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_body.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/shade.js; cat src/sky.js | head -c 9000; cat dev/sheet.py; head -c 5000 dev/shot.mjs; cat src/peru/modules.js; cat dev/review/art5.sh dev/review/art8.sh dev/review/art6.sh dev/review/art_s.js; git status --short src
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_geo.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_mat.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_wear.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_body.js
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_spec.js
+   → 1	// 动物的身体：全部物种×三级 LOD 进一个 BatchedMesh（主画面 1 次、阴影 1 次绘制），姿态在 CPU 上算成 24 根骨写进贴图。
+2	// 中远两级开机建好；近景那级第一次靠近时分帧建（每帧 ≤ 2 ms）。鸟有站、飞两份几何，看 b.air 换。
+3	import * as THREE from 'three'; import { clamp, lerp, smooth, damp } from '../common.js'; import { NB } from './fauna_kit.js'; import { quad, QUAD } from './fauna_quad.js'; import { bird, BIRD } from './fauna_bird.js'; import { MISC } from './fauna_misc.js'; import { faunaMater
+   → // 两级阴影图 + 夜间照度滚动窗：tFar = 全图山体自遮挡；tShade = 镜头周围 1 km、1 m 精度（地形+楼）；tCity = 同窗口的灯光照度。
+import * as THREE from 'three'; import { U } from '../common.js'; import { Pass } from '../sky.js'; import { GLSL_HEIGHT, GLSL_DETAIL } from './terrain.js';
+export function createShade({ renderer, world, terrain, quality = 2 }) {
+  const pass = new Pass(renderer), S = 1024, W = quality > 1 ? 1024 : 1280, { NX, NZ, CELL, X0, Z0 } = wor
+   → 1	// 秘鲁人的几何（自 src/game/people_geo.js 分出）：写实比例的身体 + 现代便装零件；传统件、劳作工具、节日行头在 people_wear.js。每个零件只搭一次，按人群拼装。
+2	// 静止姿态 = 双臂下垂 50° 的 A 字站姿，骨骼静止旋转全为单位阵；胖瘦高矮靠骨骼缩放与顶点形变，不另做模型。
+3	import * as THREE from 'three'; import { clamp, lerp, smooth, rng } from '../common.js'; import { Geo as Geo0, interp } from '../game/birds_geo.js';
+4	// 远档的盒子：四边形截面要转 45°，不然会变成菱形
+5	export class Geo extends Geo0 { box(cx, cy, cz, w, h, d, o = {}) { if
+   → 1	// 人群引擎：一个 BatchedMesh（主画面 1 次绘制 + 阴影 1 次），每人一行骨骼与外观写进 DataTexture。逻辑（谁在哪、在干什么）由 people.js 给。
+2	import * as THREE from 'three'; import { U, clamp, lerp, smooth, damp } from '../common.js'; import { HR, NB, assemble, dropParts } from './people_geo.js'; import './people_wear.js'; import { peopleMaterials, QP, QV, WID } from './people_mat.js'; import { PROTO, KINDS, person, GAIT, HATS } from './people_spec.js';
+3	impo
+   → 1	// 秘鲁各地的人：原型（共用一套几何的骨肉与衣柜）与身份（某地某行当的人怎么穿）。外观完全由 (身份, 种子) 决定。
+2	// 比例依据：绝大多数人平日穿现代衣服；披风、多层裙、毛线耳帽主要出现在高地集市、织造村与节日里。
+3	import { lerp, rng } from '../common.js';
+4	const SK = { c: [['#c4926c', 5], ['#b58460', 6], ['#a57350', 5], ['#d6ab88', 3], ['#8b5c3e', 2.4], ['#64402a', 1.1], ['#e0bb9b', 1.6]], a: [['#a9734f', 5], ['#9b6545', 5], ['#8a573a', 3], ['#b47f5a', 2.5]], s: [['#ad7953', 4], ['#9f6b48', 5], ['#8d5c3c', 3]]
+   → 1	// 秘鲁衣着与随身物：背布、多层裙、披风、各地帽子、赤脚与轮胎凉鞋、节日行头、劳作工具。全部挂进 people_geo 的零件柜。
+2	import { clamp, lerp, smooth } from '../common.js'; import { interp } from '../game/birds_geo.js';
+3	import { PARTS, PK, BN, HR, V, cylz, shell, ring, bodyW, onTorso, hair, hline, headPt, dirOf, ga, pw, quad, AA, CA, SA } from './people_geo.js';
+4	const { PI, sin, cos, abs, max, min, sqrt, hypot } = Math, HC = HR.hc, TAU = PI * 2, h3 = [0, 0, 0], 
+   → 1	// 秘鲁人的材质（自 src/game/people_mat.js 分出）：一份着色器画皮肤/五官/头发/布料。加了背布、裙边、披风、毛线帽等织纹，高原晒红的脸颊，各地的鞋面土色。
+2	// 骨骼姿态与个体参数都从 tP 取（每人一行）。
+3	import * as THREE from 'three'; import { U, atmosphere, GLSL_NOISE } from '../common.js'; import { NB, CA, SA } from './people_geo.js';
+4	export const QP = NB * 3, QV = QP + 8, WID = QV + 8;
+5	// 贴花图集 4×4：字、标、书页、黑板、报纸。全是画出来的
+6	// 地方色：脸颊的红、鞋面的土（main 每次换地区时改）
+7	export const PU = { uCheek: { value
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; wc -c src/common.js; cat src/common.js | cut -c1-6000
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "setExtent\|shadow\.\|uAmb\|ambient\|Hemisphere\|sun\.\(intensity\|color\)" src/sky.js | cut -c1-900; wc -c src/peru/veh_batch.js src/peru/traffic.js; grep -n "export function\|return {" src/peru/traffic.js src/peru/veh_batch.js src/peru/garage.js src/peru/people.js src/peru/fauna.js src/peru/fauna_swarm.js src/peru/veh_kit.js| cut -c1-900
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat dev/fauna_g.js; sed -n 60,102p src/peru/world.js | cut -c1-1500; nvidia-smi --query-gpu=utilization.gpu --format=csv; ls -la shots/g | grep art5 | head -3
+   → 9166 src/common.js
+// 全局约定：单位 = 米，Y 向上，海平面 y = 0。
+// 车/鸟的局部坐标：+Z 前进，+Y 上，+X 是骑手左手边；原点 = 后轮接地点。
+import * as THREE from 'three';
+
+// 所有材质共享的 uniform（同一对象引用，改 .value 即全局生效）
+export const U = {
+  uTime:      { value: 0 },
+  uSunDir:    { value: new THREE.Vector3(0.5, 0.4, 0.6).normalize() }, // 指向太阳（夜里指向月亮）
+  uSunColor:  { value: new THREE.Color(3.2, 2.7, 2.1) },   // 线性，直射光颜色*强度
+  uSkyZenith: { value: new THREE.Color(0.1
+   → 17:  uAmb:      { value: new THREE.Color(.3, .4, .6) },  // 天空半球平均辐亮度（照度/π）
+340:  const SM = [1024, 2048, 4096][quality] || 4096, EXT0 = 16; let EXT = EXT0; sun.shadow.mapSize.set(SM, SM);
+341:  Object.assign(sun.shadow.camera, { left: -EXT, right: EXT, top: EXT, bottom: -EXT, near: 1, far: 220 }); sun.shadow.camera.updateProjectionMatrix();
+342:  sun.shadow.bias = -.00012; sun.shadow.normalBias = .014; sun.shadow.ra
+   → // 真游戏里的动物检查：AG.line(行, 间距, {距,高,时刻,角}) 排队近拍；AG.cam(x,y,z,yaw,pitch,时刻,帧) 自由机位；AG.at(b,距,角,高) 围着一只拍
+const G = window.G, F = G.fauna, w = G.world, tick = () => new Promise(r => setTimeout(r, 0)), AG = window.AG = {}; let ov = null; const cu = G.cam.update; G.cam.update = (...a) => { if (!ov) return cu.apply(G.cam, a); const C = G.camera; C.position.set(ov.x, ov.y, ov.z); C.lookAt(ov.x + Math.sin(ov.yaw) * Math.cos(ov.
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "lineup\|put:\|put(" src/peru/fauna.js | cut -c1-1600; cat > dev/art_c.js <<'E'
+// 生物与人物近看（画面 6、10、14 条用）：CC.q(物种, {d 距, a 角, h 高, t 时刻, g 姿态}) 单只定格近拍
+await import('/dev/fauna_g.js'); await import('/dev/review/art_s.js');
+const G = window.G, F = G.fauna, AG = window.AG, CC = window.CC = {}; let at = false;
+CC.q = async (sp, o = {}) => { const [x, z] = o.P || [-1900, 940]; if (!at || o.P) { await AG.go(x + 9, z + 9, o.t ?? 9.5); at = true; } G.hour = o.t ?? 9.5; F.pause = true; F.lineup([sp], x, z, 1, { yaw: 0, ...o.L }); const b = F.list.find(b => b.kind === sp && !b.gone && Math.hypot(b.x - x, b.z - z) < 1.5) || F.list[F.list.length - 1]; 
+   → 75:    lineup(K, x, z, gap = 1.2, o = {}) { for (const b of show) B.remove(b); show = []; let u = 0; for (const [k, gait = 'idle', air = 0, o2 = {}] of K) { const y = W.heightAt(x + u, z) + (o.up || 0) + (air ? HIP(k) + .9 : 0), b = B.spawn(k, x + u, y, z, { yaw: o.yaw ?? .9, sd: .37, ...o, ...o2 }); if (b) { const Y = b.yaw, H = q => W.heightAt(x + u + S(Y) * q, z + C(Y) * q); if (!air && !o.up) b.pitch = -Math.atan
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='dev/art_c.js';s=open(p,encoding='utf-8').read()
+s=s.replace("F.lineup([sp], x, z, 1, { yaw: 0, ...o.L })","F.lineup([[sp, o.g || 'idle', 0, { yaw: 0, ...o.L }]], x, z, 1)").replace("F.list.find(b => b.kind === sp && !b.gone && Math.hypot(b.x - x, b.z - z) < 1.5) || F.list[F.list.length - 1]","F.bodies.list.find(b => b && b.kind === sp && Math.hypot(b.x - x, b.z - z) < .1)")
+open(p,'w',encoding='utf-8').write(s)
+E
+cat > dev/cg.sh <<'E'
+#!/bin/bash
+# bash dev/cg.sh 前缀 "表达式"… ：同 g.sh，先载入 dev/art_c.js，错误去重
+cd C:/Users/Yqh/Desktop/Opus/pelican-limit; p=$1; shift; f=$1; shift
+CUT=${CUT:-260} C=${C:-4} bash dev/g.sh $p "(await import('/d
+   →       1 9 "burro idle -1900 23.9 940"
+      1 8 "sheep idle -1900 23.9 940"
+      1 7 "vicuna idle -1900 23.9 940"
+      1 6 "alpaca idle -1900 23.9 940"
+      1 5 "llama idle -1900 23.9 940"
+      1 4 "fox idle -1900 23.9 940"
+      1 3 "cat idle -1900 23.9 940"
+      1 2 "jaguar idle -1900 23.9 940"
+      1 11 "capybara idle -1900 23.9 940"
+      1 10 "bear idle -1900 23.9 940"
+      1 1 "dog idle -1900 23.9 940"
+ 
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='dev/art_c.js';s=open(p,encoding='utf-8').read()
+s=s.replace("const [x, z] = o.P || [-1900, 940];","const [x, z] = o.P || (CC.P ??= AG.find('nazca', .05));")
+open(p,'w',encoding='utf-8').write(s)
+E
+sed -i 's/^CUT=.*bash dev\/g.sh/MOD=${MOD-people,items,survive,fauna} &/' dev/cg.sh; cat dev/cg.sh | tail -1
+sed -n 1,60p src/game/birds_geo.js | cut -c1-2500
+time C=3 bash dev/cg.sh c0q "CC.q('puma')" "CC.q('dog',{h:.6})" "CC.q('jaguar')" "CC.q('cat',{d:1.1,h:.3})" "CC.q('fox',{d:1.3,h:.4})" "CC.q('bear',{h:.9,ty:.5})"
+   → [… earlier output omitted; full output: C:\Users\Yqh\AppData\Local\Temp\claude\6bceae45a24e1d76\1aedc201-22f5-4822-aed2-200bceeb98ac\tasks\bbg01v2o8.output]
+  for (let i = 0; i <= S0; i++) { const t = i / S0 * 2, u = seg(t), o = i * 8; A[o] = interp(Y, u); A[o + 1] = interp(Z, u); let w, hu, hd; if (t <= 1) { w = rp(t, 1) * d.bw; hu = rp(t, 2) * d.bh; hd = rp(t, 3) * d.bh; } else w = hu = hd = interp(d.nr, t - 1); A[
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "class Geo" -A30 src/game/birds_geo.js | cut -c1-1500; ls "$TEMP" | grep pelican-shot; for f in "$TEMP"/pelican-shot-*; do cat $f; echo; done; tasklist | grep -c chrome; cat "$TEMP/claude/6bceae45a24e1d76/1aedc201-22f5-4822-aed2-200bceeb98ac/tasks/bbg01v2o8.output" | tail -8 | cut -c1-300
+   → 11:export class Geo {
+12-  constructor(L) { this.L = L; this.n = 0; this.cap = 2048; this.alloc(); this.I = []; this.xf = null; this.b0 = this.b1 = this.w = this.k = 0; this.r = this.g = this.b = this.ao = 1; this.reg = 7; this.bit = 0; this.ir = 0; this.pat = 0; this.fx = this.fy = this.fz = this.fw = 0; }
+13-  alloc() { const g = (T, k, o) => { const a = new T(this.cap * k); o && a.set(o); return a; }; this.P = g(F
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; wc -c dev/people.html dev/fauna.html dev/stage.js; cat dev/fauna.html | cut -c1-3000; cat dev/stage.js | cut -c1-3000; cat "$TEMP/claude/6bceae45a24e1d76/1aedc201-22f5-4822-aed2-200bceeb98ac/tasks/bbg01v2o8.output" | tail -4 | cut -c1-200
+   →  5800 dev/people.html
+ 1886 dev/fauna.html
+ 3302 dev/stage.js
+10988 total
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>fauna</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+// 野生动物近景台：S.show('cat', {gait, speed, d, a, h, t}) 单只；S.all() 全体
+import * as THREE from 
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/artc.html <<'E'
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>artc</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+// 秘鲁版动物与人物近景台（不载入地图，几秒就好）：S.q(物种,{d,a,h,ty,g}) 单只；S.p(身份,种子,{d,a,ty,g}) 单人；S.crowd([[身份,种子]…],{gap,d}) 排队
+import * as THREE from 'three'; import { createStage } from './stage.js'; import { atmosphere } from '../src/common.js';
+const S = window.S = await createStage({}), ON = (new URLSearchParams(location.search).get('m') || 'fauna,people').split(','); const m = atmospher
+   →       1 0 "puma 274 12216,2308,816 166,5,4"
+      1 1 "dog 274 11976,2242,816 167,1,0"
+      1 2 "jaguar 274 11376,2072,816 168,7,6"
+      1 3 "cat 274 12056,2264,816 169,9,8"
+      1 4 "fox 274 17096,3678,816 170,3,2"
+      1 5 "bear 274 16384,3800,816 171,29,28"
+
+real	0m31.720s
+user	0m0.274s
+sys	0m0.414s
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -no "tint: \[[^]]*\]\|stripe[^,}]*[,}]\|spc[^,}]*[,}]" src/peru/fauna*.js | sort | uniq -c | head -40; grep -no "\(cow\|horse\|pig\|toro\|caballo\|chancho\|mula\)[A-Za-z]*" src/peru/*.js | sort | uniq -c | sort -rn | head -20; cut -c1-220 src/peru/fauna_data.js | sed -n 1,75p
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; time C=3 timeout 115 bash dev/ac.sh c1q "S.q('puma',{a:.35,d:1.2,h:.75,ty:.62})" "S.q('dog',{a:.5,d:1,h:.6,ty:.45})" "S.q('llama',{d:3,h:1.4,ty:.95})" "S.q('alpaca',{d:2.6,h:1.2,ty:.8})" "S.q('vicuna',{d:2.6,h:1.2,ty:.8})" "S.q('sheep',{h:.8,ty:.45})" "S.q('burro',{d:2.8,h:1.3,ty:.8})" "S.q('capybara',{h:.6,ty:.35})" "S.q('howler',{h:.6,ty:.35})"
+   →       1 src/peru/fauna.js:24:spc: R() < .5 ? 1 : 0 }
+      1 src/peru/fauna.js:24:stripe && s.k === 'cat' && R() < .5) b.stripe = 0; if (s.br === 'pred' || s.br === 'graze') AI.go(b,
+      1 src/peru/fauna.js:24:stripe: s.stripe ? rr(...s.stripe) : 0,
+      1 src/peru/fauna_body.js:101:stripe; D[u + 9] = b.spc; D[u + 10] = sz * .7; D[u + 11] = b.irid; lo = min(lo,
+      1 src/peru/fauna_body.js:95:spc: o.spc ?? 0,
+  
+   →       1 0 "puma 257 12216,2308,816 166,5,4"
+      1 1 "dog 257 11976,2242,816 167,1,0"
+      1 2 "llama 257 14224,3744,968 168,11,10"
+      1 3 "alpaca 257 15424,4094,848 169,13,12"
+      1 4 "vicuna 257 9184,2352,848 170,15,14"
+      1 5 "sheep 257 13144,3386,832 171,19,18"
+      1 6 "burro 257 8784,2196,800 172,17,16"
+      1 7 "capybara 257 15096,3150,700 173,27,26"
+      1 8 "howler 257 13856,3596,752 174,37,36"
+
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c1q.jpg
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "loft(\|limb(\|\.surf\|\.fur(" src/peru/fauna_misc.js | cut -c1-200 | head -30; grep -n "interp = \|function interp" -A3 src/game/birds_geo.js | cut -c1-500
+cat > src/peru/fauna_skin.js <<'E'
+// 兽类的一层皮：躯干、颈、四肢、肩胯肌肉先写成距离场并圆滑相融，再把各自的网格顶点推到同一张表面上。
+// 肩和大腿因此长在身上，不是贴上去的椭球；蒙皮权重也从同一个场里取，迈腿时皮跟着走。
+import { interp } from '../game/birds_geo.js'; import { clamp, smooth } from '../common.js';
+const { hypot, abs, max, min, sqrt } = Math; export const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
+// 截面椭圆（n>2 渐方）的径向距离
+const rad = (x, v, rx, ry, n) => { const l = hypot(x, v); if (l < 1e-6) return -min(rx,
+   → 8:  const n = [[-.96, .07, .015, .012, .012, 7], [-.90, .08, .055, .04, .04, 7], [-.76, .12, .10, .08, .08, 6], [-.52, .19, .17, .15, .15, 0], [-.22, .26, .235, .225, .22, 0], [.10, .31, .265, .255, .
+9:  const w = 1 + m * .22, hc = (t, a, x, y, z, g) => { g.c(c0); g.m(bull ? 0x2e2018 : 0x6a4e32, .5 * smooth(.2, .9, S(a))); g.m(0x1c1410, .7 * smooth(1.05, 1.12, z / k)); }; const head = B.loft([[.69
+10:  g.mat(FK.WET,
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_kit.js';s=open(p,encoding='utf-8').read()
+a="const sf = (t, a) => { const q = at(t), q1 = at(Math.min(1, t + .01)), q0 = at(Math.max(0, t - .01)); const T = nr(0, q1[1] - q0[1], q1[0] - q0[0]), e = o.e || 1, ca = pw(C(a), e), sa = pw(S(a), e), h = (sa > 0 ? q[3] : q[4]) * sa, fl = o.up && T[2] < 0 ? -1 : 1; return [q[2] * ca + (o.x || 0), q[1] + T[2] * h * fl, q[0] - T[1] * h * fl, T]; };"
+b="const sf = (t, a) => { const q = at(t), q1 = at(Math.min(1, t + .01)), q0 = at(Math.max(0, t - .01)); const T = nr(0, q1[1] - q0[1], q1[0] - q0[0]), e = o.e || 1, ca = pw(C(a), e), sa = pw(S(a), S(a) < 0 && o.eb ? o.eb : e), h 
+   → 1
+1
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+i=s.index("export function* quad"); j=s.index("// ── 底样 ──")
+new=r'''export function* quad(L, d) { const H = d.H, B = new Beast(L, d.seed || 3), { g } = B, st = (q, b) => [q[0] * H, (q[1] + q[2]) / 2 * H, q[3] * H, (q[1] - q[2]) / 2 * H, (q[1] - q[2]) / 2 * H, q[4] ?? b], col = part => (t, a, x, y, z, g) => d.col(part, x / H, y / H, z / H, S(a), g, t); const hd = d.hd, P = (b, y, z) => B.p(b, 0, y * H, z * H), h0 = [0, hd[0], hd[1]], at = (x, y, z) => [x * H, (y + hd[0]) * H, (z + hd[1]) * H], G3 = [0, 0, 0];
+  const sz = d.fl.p[0][2], hz = d.hl.p[0][2]; P(0, .82, hz); P(1,
+   →       1 0 "puma 301 13548,2924,956 166,5,4"
+      1 1 "dog 301 13308,2858,956 167,1,0"
+      1 2 "jaguar 301 12708,2688,956 168,7,6"
+      1 3 "puma 301 13548,2924,956 166,5,4"
+      1 4 "dog 301 13308,2858,956 167,1,0"
+      1 5 "burro 301 9844,2620,980 169,17,16"
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import re
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+def R(a,b,c=1):
+    global s
+    assert s.count(a)>=1,a[:80]; s=s.replace(a,b)
+R("march(FH, q, C(a), S(a), 0, .30 * H, 16); }","const c = hb.at(cz), ca = C(a), sa = S(a), rr = 1 / Math.hypot(ca / c[2], sa / c[1]); march(FH, q, ca, sa, 0, rr * 1.12 + .035 * H, 16); }")
+R("pat: d.pat, col: col('b'), kind: d.kind, def: wrap(K.all, .13), skin }","pat: d.pat, col: (t, a, x, y, z, g) => tone(null, x, y, z, S(a), g, t), kind: d.kind, def: wrap(K.all, .13), skin }")
+R("  const bT = z =>","""  // 腿与身子交界处两边用同一个配色函数，不露接缝
+  const tone = (nm, x, y, z, s, g, v) => { const c = K
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   → 1
+      1 0 "puma 311 13884,2996,992 166,5,4"
+      1 1 "dog 311 12492,2930,992 167,1,0"
+      1 2 "jaguar 311 13044,2760,992 168,7,6"
+      1 3 "puma 311 13884,2996,992 166,5,4"
+      1 4 "dog 311 12492,2930,992 167,1,0"
+      1 5 "cat 311 13724,2952,992 169,9,8"
+[This command modified 3 files you've previously read: src\peru\fauna_kit.js, src\peru\fauna_quad.js, src\peru\fauna_body.js. Call Read before editing.]
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+def R(a,b):
+    global s
+    assert a in s,a[:80]; s=s.replace(a,b)
+R("if (nm && k <= 0 || !nm && k >= 1) return d.col(nm || 'b', x / H, y / H, z / H, s, g, v); const q = K.body.at(z), sb = clamp((y - q[0]) / q[1], -1, 1),","const q = K.body.at(z), sb = clamp((y - q[0]) / q[1], -1, 1); if (nm && k <= 0) return d.col(nm, x / H, y / H, z / H, s, g, v); if (!nm && k >= 1) return d.col('b', x / H, y / H, z / H, sb, g, v); const")
+R("e ? q[3] : Math.min(q[3] * 1.1, c[2] / H * .92)]; }), jaw","e ? q[3] : Math.min(q[3] * 1.1, c[2] / H * .92)]; }); jq.unshift([jq[0][0] - .055, jq[0
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   →       1 0 "puma 302 13884,2996,1004 166,5,4"
+      1 1 "dog 302 12492,2930,1004 167,1,0"
+      1 2 "puma 302 13884,2996,1004 166,5,4"
+      1 3 "dog 302 12492,2930,1004 167,1,0"
+      1 4 "fox 302 17612,4366,1004 168,3,2"
+      1 5 "dog 302 12492,2930,1004 167,1,0"
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_kit.js';s=open(p,encoding='utf-8').read()
+a="g.ao = face ? lerp(.40, .95, Math.max(v * .8, e * e)) : lerp(.75, 1, v); } });"; assert a in s
+s=s.replace(a,a.replace("} });","}, uvf: (u, v) => [u * w * 1.6, v * h] });")); open(p,'w',encoding='utf-8').write(s)
+p='src/peru/fauna_mat.js';s=open(p,encoding='utf-8').read()
+i=s.index("    else if (pat == 4) {"); j=s.index("    else if (pat == 5) {")
+s=s[:i]+'''    else if (pat == 4) { vec3 w = fR / max(fD.z, .05); vec3 q = w + (vec3(vnoise(w.zy * 9. + fB.x * 7.), vnoise(w.xz * 9. + 3.), vnoise(w.yx * 9. + fB.x * 5.)) - .5) * .16; vec3 wh = vec3(.70, .66, .58), bk = vec3(.01
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   →       1 0 "puma 296 16644,3786,1004 166,5,4"
+      1 1 "dog 296 14012,3366,1004 167,1,0"
+      1 2 "dog 296 14012,3366,1004 167,1,0"
+      1 3 "dog 296 14012,3366,1004 167,1,0"
+      1 4 "dog 296 14012,3366,1004 167,1,0"
+      1 5 "puma 296 16644,3786,1004 166,5,4"
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+s=s.replace("fc = () => { g.mat(d.kind || FK.FUR, 0, 7, d.kind ? 0 : 0);","fc = () => { g.mat(d.kind || FK.FUR, 0, 7, d.pat === 4 ? 4 : 0);")
+open(p,'w',encoding='utf-8').write(s)
+p='src/peru/fauna_mat.js';s=open(p,encoding='utf-8').read()
+s=s.replace("float s = sin(q.z * 46. + q.y * 9. + vnoise(q.zy * 7.) * 7. + (q.y < .45 ? q.y * 70. : 0.)); c = mix(c, c * .22, smoothstep(.15, .75, s) * .85);","float s = sin((q.z + .25 * q.y) * 88. + vnoise(q.zy * 11.) * 3.4 + (q.y < .42 ? q.y * 60. : 0.)) + (vnoise(vec2(fU.x * 180., fU.y * 40.)) - .5) * 1.5; c = mix(c, c * .30, smoothste
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c1q.jpg
+   →       1 0 "jaguar 348 13044,2760,1004 166,7,6"
+      1 1 "cat 348 13724,2952,1004 167,9,8"
+      1 10 "howler 348 15252,3988,868 176,37,36"
+      1 11 "woolly 348 14692,3832,868 177,35,34"
+      1 12 "spider 348 13892,3604,868 178,39,38"
+      1 13 "sloth 348 12828,3598,1124 179,33,32"
+      1 14 "otter 348 15068,3100,884 180,31,30"
+      1 15 "vizcacha 348 17412,4004,964 181,21,20"
+      1 16 "cuy 348 14900,3318,880
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_mat.js';s=open(p,encoding='utf-8').read()
+a=s.index("    else if (pat == 5) {"); b=s.index("    if (kind == 0) { // 短毛")
+s=s[:a]+'''    else if (pat == 5) { float cl = vnoise(fR.zy * 24. + fR.x * 17. + fB.x * 9.) * .6 + vnoise(fR.zy * 61. - fR.x * 43.) * .4, k = clamp(1.4 - px * 34., 0., 1.); c *= mix(.98, .70 + .56 * cl, k); if (kind == 0) { fH += cl * .010 * k; } else c = mix(c, c * vec3(.86, .80, .70), smoothstep(.62, .8, vnoise(fR.zx * 9. + fR.y * 7.)) * .5); } // 卷毛：一绺一绺的明暗，不撒噪点
+'''+s[b:]
+s=s.replace("sd = fract(sin(dot(floor(fR * 90.), vec3(1.7, 9.1, 4.3))) * 43758.5);","sd = fract(vnoise(fR.zy * 31. + fR.x * 
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c1q.jpg
+   →       1 0 "llama 346 16604,4446,1040 166,11,10"
+      1 1 "alpaca 346 17924,4840,920 167,13,12"
+      1 2 "vicuna 346 11564,3046,920 168,15,14"
+      1 3 "sheep 346 15556,4308,1160 169,19,18"
+      1 4 "burro 346 9860,2622,992 170,17,16"
+      1 5 "bear 346 18052,4488,1004 171,29,28"
+      1 6 "capybara 346 16700,3822,880 172,27,26"
+      1 7 "cat 346 13724,2952,1004 173,9,8"
+      1 8 "fox 346 17612,4366,1004 174,3,
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+def R(a,b):
+    global s
+    assert a in s,a[:80]; s=s.replace(a,b)
+R("def: wrap(Fn, .10) }","def: (q, v, a, cy, cz) => { wn(q, v, a, cy, cz); const x = q[0], y = q[1] - cy, z = q[2] - cz, l = Math.hypot(x, y, z) || 1, e = .014 * H * (1 - smooth(.12, .34, v)) / l; q[0] -= x * e; q[1] -= y * e; q[2] -= z * e; } }")
+R("  const skin = (x, y, z, g) =>","  const wn = wrap(Fn, .10), skin = (x, y, z, g) =>")
+R("rr * 1.12 + .035 * H, 16)","rr * 1.12 + (d.hg ?? .030) * H, 16)")
+R("Hd: [[-.075, .06, -.05, .03], [-.05, .085, -.07, .062], [.01, .095, -.065, .070]","hg: .010, Hd: [[-.09
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c2q.jpg
+   →       1 0 "puma 327 16644,3786,1004 166,5,4"
+      1 1 "dog 327 14012,3366,1004 167,1,0"
+      1 10 "burro 327 9860,2622,992 176,17,16"
+      1 11 "capybara 327 16700,3822,880 177,27,26"
+      1 12 "howler 327 15252,3988,868 178,37,36"
+      1 13 "sloth 327 12828,3598,1124 179,33,32"
+      1 14 "otter 327 15068,3100,884 180,31,30"
+      1 15 "vizcacha 327 17412,4004,964 181,21,20"
+      1 2 "jaguar 327 13044,2760,100
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; C=4 timeout 115 bash dev/ac.sh c3q "S.q('puma',{g:'walk',speed:6,d:2.4,a:1.3,t:1})" "S.q('puma',{g:'stalk',d:2.4,a:1.1})" "S.q('puma',{g:'pounce',d:2.6,a:1.1})" "S.q('dog',{g:'sit',d:1.6,h:.5})" "S.q('dog',{g:'sleep',d:1.6,h:.5,ty:.15})" "S.q('dog',{g:'bark',d:1.4,h:.5,t:.95})" "S.q('dog',{g:'walk',speed:6,d:1.7,h:.5,a:1.4,t:1.13})" "S.q('llama',{g:'eat',d:3.2,h:1.2,ty:.6,a:1.2})" "S.q('alpaca',{g:'lie',d:2.6,h:1,ty:.4,a:1.2})" "S.q('sheep',{g:'walk',speed:1,d:2,h:.6,ty:.4,a:1.4,t:1.2})" "S.q(['puma','dog','sheep'],{d:6,gap:1.6,h:1.2,ty:.4})" "S.q(['llama','burro','vicuna'],{d:8,gap:1.8,h:1.6,ty:.8})"
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c3q.jpg
+   →       1 0 "puma 293 16644,3786,1004 166,5,4"
+      1 1 "puma 293 16644,3786,1004 166,5,4"
+      1 10 "puma 293 16644,3786,1004 166,5,4"
+      1 11 "llama 293 16604,4446,1056 168,11,10"
+      1 2 "puma 293 16644,3786,1004 166,5,4"
+      1 3 "dog 293 14012,3366,1004 167,1,0"
+      1 4 "dog 293 14012,3366,1004 167,1,0"
+      1 5 "dog 293 14012,3366,1004 167,1,0"
+      1 6 "dog 293 14012,3366,1004 167,1,0"
+      1 7 "lla
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+i=s.index("export function* quad"); j=s.index("// ── 底样 ──")
+new=r'''export function* quad(L, d) { const H = d.H, B = new Beast(L, d.seed || 3), { g } = B, st = (q, b) => [q[0] * H, (q[1] + q[2]) / 2 * H, q[3] * H, (q[1] - q[2]) / 2 * H, (q[1] - q[2]) / 2 * H, q[4] ?? b], col = part => (t, a, x, y, z, g) => d.col(part, x / H, y / H, z / H, S(a), g, t); const hd = d.hd, P = (b, y, z) => B.p(b, 0, y * H, z * H), h0 = [0, hd[0], hd[1]], at = (x, y, z) => [x * H, (y + hd[0]) * H, (z + hd[1]) * H], G3 = [0, 0, 0];
+  const sz = d.fl.p[0][2], hz = d.hl.p[0][2]; P(0, .82, hz); P(1,
+   →       1 0 "puma 301 13548,2924,956 166,5,4"
+      1 1 "dog 301 13308,2858,956 167,1,0"
+      1 2 "jaguar 301 12708,2688,956 168,7,6"
+      1 3 "puma 301 13548,2924,956 166,5,4"
+      1 4 "dog 301 13308,2858,956 167,1,0"
+      1 5 "burro 301 9844,2620,980 169,17,16"
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import re
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+def R(a,b,c=1):
+    global s
+    assert s.count(a)>=1,a[:80]; s=s.replace(a,b)
+R("march(FH, q, C(a), S(a), 0, .30 * H, 16); }","const c = hb.at(cz), ca = C(a), sa = S(a), rr = 1 / Math.hypot(ca / c[2], sa / c[1]); march(FH, q, ca, sa, 0, rr * 1.12 + .035 * H, 16); }")
+R("pat: d.pat, col: col('b'), kind: d.kind, def: wrap(K.all, .13), skin }","pat: d.pat, col: (t, a, x, y, z, g) => tone(null, x, y, z, S(a), g, t), kind: d.kind, def: wrap(K.all, .13), skin }")
+R("  const bT = z =>","""  // 腿与身子交界处两边用同一个配色函数，不露接缝
+  const tone = (nm, x, y, z, s, g, v) => { const c = K
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   → 1
+      1 0 "puma 311 13884,2996,992 166,5,4"
+      1 1 "dog 311 12492,2930,992 167,1,0"
+      1 2 "jaguar 311 13044,2760,992 168,7,6"
+      1 3 "puma 311 13884,2996,992 166,5,4"
+      1 4 "dog 311 12492,2930,992 167,1,0"
+      1 5 "cat 311 13724,2952,992 169,9,8"
+[This command modified 3 files you've previously read: src\peru\fauna_kit.js, src\peru\fauna_quad.js, src\peru\fauna_body.js. Call Read before editing.]
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+def R(a,b):
+    global s
+    assert a in s,a[:80]; s=s.replace(a,b)
+R("if (nm && k <= 0 || !nm && k >= 1) return d.col(nm || 'b', x / H, y / H, z / H, s, g, v); const q = K.body.at(z), sb = clamp((y - q[0]) / q[1], -1, 1),","const q = K.body.at(z), sb = clamp((y - q[0]) / q[1], -1, 1); if (nm && k <= 0) return d.col(nm, x / H, y / H, z / H, s, g, v); if (!nm && k >= 1) return d.col('b', x / H, y / H, z / H, sb, g, v); const")
+R("e ? q[3] : Math.min(q[3] * 1.1, c[2] / H * .92)]; }), jaw","e ? q[3] : Math.min(q[3] * 1.1, c[2] / H * .92)]; }); jq.unshift([jq[0][0] - .055, jq[0
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   →       1 0 "puma 302 13884,2996,1004 166,5,4"
+      1 1 "dog 302 12492,2930,1004 167,1,0"
+      1 2 "puma 302 13884,2996,1004 166,5,4"
+      1 3 "dog 302 12492,2930,1004 167,1,0"
+      1 4 "fox 302 17612,4366,1004 168,3,2"
+      1 5 "dog 302 12492,2930,1004 167,1,0"
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_kit.js';s=open(p,encoding='utf-8').read()
+a="g.ao = face ? lerp(.40, .95, Math.max(v * .8, e * e)) : lerp(.75, 1, v); } });"; assert a in s
+s=s.replace(a,a.replace("} });","}, uvf: (u, v) => [u * w * 1.6, v * h] });")); open(p,'w',encoding='utf-8').write(s)
+p='src/peru/fauna_mat.js';s=open(p,encoding='utf-8').read()
+i=s.index("    else if (pat == 4) {"); j=s.index("    else if (pat == 5) {")
+s=s[:i]+'''    else if (pat == 4) { vec3 w = fR / max(fD.z, .05); vec3 q = w + (vec3(vnoise(w.zy * 9. + fB.x * 7.), vnoise(w.xz * 9. + 3.), vnoise(w.yx * 9. + fB.x * 5.)) - .5) * .16; vec3 wh = vec3(.70, .66, .58), bk = vec3(.01
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c0q.jpg
+   →       1 0 "puma 296 16644,3786,1004 166,5,4"
+      1 1 "dog 296 14012,3366,1004 167,1,0"
+      1 2 "dog 296 14012,3366,1004 167,1,0"
+      1 3 "dog 296 14012,3366,1004 167,1,0"
+      1 4 "dog 296 14012,3366,1004 167,1,0"
+      1 5 "puma 296 16644,3786,1004 166,5,4"
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+s=s.replace("fc = () => { g.mat(d.kind || FK.FUR, 0, 7, d.kind ? 0 : 0);","fc = () => { g.mat(d.kind || FK.FUR, 0, 7, d.pat === 4 ? 4 : 0);")
+open(p,'w',encoding='utf-8').write(s)
+p='src/peru/fauna_mat.js';s=open(p,encoding='utf-8').read()
+s=s.replace("float s = sin(q.z * 46. + q.y * 9. + vnoise(q.zy * 7.) * 7. + (q.y < .45 ? q.y * 70. : 0.)); c = mix(c, c * .22, smoothstep(.15, .75, s) * .85);","float s = sin((q.z + .25 * q.y) * 88. + vnoise(q.zy * 11.) * 3.4 + (q.y < .42 ? q.y * 60. : 0.)) + (vnoise(vec2(fU.x * 180., fU.y * 40.)) - .5) * 1.5; c = mix(c, c * .30, smoothste
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c1q.jpg
+   →       1 0 "jaguar 348 13044,2760,1004 166,7,6"
+      1 1 "cat 348 13724,2952,1004 167,9,8"
+      1 10 "howler 348 15252,3988,868 176,37,36"
+      1 11 "woolly 348 14692,3832,868 177,35,34"
+      1 12 "spider 348 13892,3604,868 178,39,38"
+      1 13 "sloth 348 12828,3598,1124 179,33,32"
+      1 14 "otter 348 15068,3100,884 180,31,30"
+      1 15 "vizcacha 348 17412,4004,964 181,21,20"
+      1 16 "cuy 348 14900,3318,880
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_mat.js';s=open(p,encoding='utf-8').read()
+a=s.index("    else if (pat == 5) {"); b=s.index("    if (kind == 0) { // 短毛")
+s=s[:a]+'''    else if (pat == 5) { float cl = vnoise(fR.zy * 24. + fR.x * 17. + fB.x * 9.) * .6 + vnoise(fR.zy * 61. - fR.x * 43.) * .4, k = clamp(1.4 - px * 34., 0., 1.); c *= mix(.98, .70 + .56 * cl, k); if (kind == 0) { fH += cl * .010 * k; } else c = mix(c, c * vec3(.86, .80, .70), smoothstep(.62, .8, vnoise(fR.zx * 9. + fR.y * 7.)) * .5); } // 卷毛：一绺一绺的明暗，不撒噪点
+'''+s[b:]
+s=s.replace("sd = fract(sin(dot(floor(fR * 90.), vec3(1.7, 9.1, 4.3))) * 43758.5);","sd = fract(vnoise(fR.zy * 31. + fR.x * 
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c1q.jpg
+   →       1 0 "llama 346 16604,4446,1040 166,11,10"
+      1 1 "alpaca 346 17924,4840,920 167,13,12"
+      1 2 "vicuna 346 11564,3046,920 168,15,14"
+      1 3 "sheep 346 15556,4308,1160 169,19,18"
+      1 4 "burro 346 9860,2622,992 170,17,16"
+      1 5 "bear 346 18052,4488,1004 171,29,28"
+      1 6 "capybara 346 16700,3822,880 172,27,26"
+      1 7 "cat 346 13724,2952,1004 173,9,8"
+      1 8 "fox 346 17612,4366,1004 174,3,
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/fauna_quad.js';s=open(p,encoding='utf-8').read()
+def R(a,b):
+    global s
+    assert a in s,a[:80]; s=s.replace(a,b)
+R("def: wrap(Fn, .10) }","def: (q, v, a, cy, cz) => { wn(q, v, a, cy, cz); const x = q[0], y = q[1] - cy, z = q[2] - cz, l = Math.hypot(x, y, z) || 1, e = .014 * H * (1 - smooth(.12, .34, v)) / l; q[0] -= x * e; q[1] -= y * e; q[2] -= z * e; } }")
+R("  const skin = (x, y, z, g) =>","  const wn = wrap(Fn, .10), skin = (x, y, z, g) =>")
+R("rr * 1.12 + .035 * H, 16)","rr * 1.12 + (d.hg ?? .030) * H, 16)")
+R("Hd: [[-.075, .06, -.05, .03], [-.05, .085, -.07, .062], [.01, .095, -.065, .070]","hg: .010, Hd: [[-.09
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c2q.jpg
+   →       1 0 "puma 327 16644,3786,1004 166,5,4"
+      1 1 "dog 327 14012,3366,1004 167,1,0"
+      1 10 "burro 327 9860,2622,992 176,17,16"
+      1 11 "capybara 327 16700,3822,880 177,27,26"
+      1 12 "howler 327 15252,3988,868 178,37,36"
+      1 13 "sloth 327 12828,3598,1124 179,33,32"
+      1 14 "otter 327 15068,3100,884 180,31,30"
+      1 15 "vizcacha 327 17412,4004,964 181,21,20"
+      1 2 "jaguar 327 13044,2760,100
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; C=4 timeout 115 bash dev/ac.sh c3q "S.q('puma',{g:'walk',speed:6,d:2.4,a:1.3,t:1})" "S.q('puma',{g:'stalk',d:2.4,a:1.1})" "S.q('puma',{g:'pounce',d:2.6,a:1.1})" "S.q('dog',{g:'sit',d:1.6,h:.5})" "S.q('dog',{g:'sleep',d:1.6,h:.5,ty:.15})" "S.q('dog',{g:'bark',d:1.4,h:.5,t:.95})" "S.q('dog',{g:'walk',speed:6,d:1.7,h:.5,a:1.4,t:1.13})" "S.q('llama',{g:'eat',d:3.2,h:1.2,ty:.6,a:1.2})" "S.q('alpaca',{g:'lie',d:2.6,h:1,ty:.4,a:1.2})" "S.q('sheep',{g:'walk',speed:1,d:2,h:.6,ty:.4,a:1.4,t:1.2})" "S.q(['puma','dog','sheep'],{d:6,gap:1.6,h:1.2,ty:.4})" "S.q(['llama','burro','vicuna'],{d:8,gap:1.8,h:1.6,ty:.8})"
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/c3q.jpg
+   →       1 0 "puma 293 16644,3786,1004 166,5,4"
+      1 1 "puma 293 16644,3786,1004 166,5,4"
+      1 10 "puma 293 16644,3786,1004 166,5,4"
+      1 11 "llama 293 16604,4446,1056 168,11,10"
+      1 2 "puma 293 16644,3786,1004 166,5,4"
+      1 3 "dog 293 14012,3366,1004 167,1,0"
+      1 4 "dog 293 14012,3366,1004 167,1,0"
+      1 5 "dog 293 14012,3366,1004 167,1,0"
+      1 6 "dog 293 14012,3366,1004 167,1,0"
+      1 7 "lla
+   → [图]
+【说】第 6 条大体成形，接着做第 4 条软影。先看相关接口。
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; ls -la --time-sort=yes src/peru 2>/dev/null | head -5; ls -t src/peru | head -15; grep -n "setExtent\|v2\.\(set\|copy\)\|sky.update\|post.render\|createFauna\|createPeople\|createTraffic\|garage" src/peru/main.js | cut -c1-260; grep -n "setExtent" -A3 src/peru/sky.js | cut -c1-500; grep -n "cityShade" src/peru/*.js | cut -c1-200 | head -20; cut -c1-1500 src/peru/shade.js | head -60
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "return {" src/peru/{fauna,people,traffic,garage,vehicles}.js 2>/dev/null | cut -c1-700; grep -n "pitch" src/peru/fauna*.js | cut -c1-300 | head -30; wc -c src/peru/fauna*.js src/peru/people*.js src/peru/interiors*.js
+   → weather.js
+main.js
+warm.js
+fauna_quad.js
+water_under.js
+fauna_mat.js
+flora_tex.js
+ui.js
+fauna_kit.js
+mood.js
+terrain.js
+water.js
+urban.js
+fauna_body.js
+fauna_skin.js
+20:  sky.update(1 / 60, camera, p.pos); const kick = createKick({ renderer, scene, camera, target: post.target }); kick.kick();
+36:  g.load = () => { const s = g.hasSave(); if (!s) return false; for (const k of ['money', 'hour', 'day']) if (num(s[k])) g[
+   → src/peru/fauna.js:20:  function spot(at, cx, cz, r, G = G0) { const rx = () => cx + (r() - .5) * G, near = (at === 'shore' || at === 'surf' || at === 'wade' || at === 'treeshore'), tries = near ? 80 : 14; for (let i = 0; i < tries; i++) { const x = rx(), z = cz + (r() - .5) * G, h = W.heightAt(x, z), wy = W.sea(x, z), wet = wy - h; switch (at) { case 'water': if (wet > 1) return { x, z }; break; case 'wade': if (wet 
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 11p src/peru/fauna_ai.js | cut -c1-900; sed -n '40,80p' src/peru/main.js | cut -c1-1800; grep -rn "setExtent\|EXT\b" src/sky.js src/*.js | cut -c1-500 | head; grep -n "GLSL_CITY = \|GLSL_CITY=" -A14 src/*.js src/peru/*.js | cut -c1-900 | head -40; grep -n "vehicles\|\.list\b\|get cars\|return {" src/peru/{traffic,people,garage,ocean}*.js | cut -c1-260 | head -40
+   →   function settle(b, dt, wet) { const y = wet ? wet : gy(b, b.x, b.z); b.y += clamp(y - b.y, -9 * dt - abs(y - b.y) * .2, 9 * dt + abs(y - b.y) * .2); if (b.dist < 60 && !b.bird) { const L = LEN[b.kind] * .28 * b.scale, a = gy(b, b.x + S(b.yaw) * L, b.z + C(b.yaw) * L), c = gy(b, b.x - S(b.yaw) * L, b.z - C(b.yaw) * L); b.pitch = damp(b.pitch, -Math.atan(clamp((a - c) / (2 * L), -.8, .8)), 8, dt); } else if (!b.bird)
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cut -c1-1800 src/peru/traffic_ghost.js; grep -n "MultiplyBlending\|polygonOffset" src/*.js src/peru/*.js | cut -c1-330 | head -14; grep -n "ambient" src/sky.js | cut -c1-400 | head; grep -n "aerial\|vec3 applyAtmos" src/common.js | cut -c1-400 | head -5; grep -n "this.list\|b.dist\|list.push" src/peru/people.js src/peru/people_body.js| cut -c1-240 | head -12; grep -n "receive\|logarithmic\|MRT\|count: 2" src/post.js src/peru/main.js | cut -c1-200 | head; grep -n "makeMods\|const modN\|SLOW =" src/peru/main.js | cut -c1-600
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat dev/review/art8.sh dev/review/art5.sh | cut -c1-900 | head -50; ls dev/review/*.sh dev/g.sh; ls dev/review | head -40; sed -n '342,350p;434,460p' src/sky.js | cut -c1-900
+   → // 远处的车流：三百米外只画盒子和灯点，一次画完。沿真实路段来回滑，近了就淡掉让真车接手。
+import * as THREE from 'three'; import { U, atmosphere, clamp, lerp } from '../common.js';
+export function createGhosts(g, { near = 285, zoneOf }) {
+  const W = g.world, N = W.nodes, MAX = g.quality ? 260 : 120, FAR = 1500, P = [], C = [], I = [], add = (x, y0, y1, z0, z1, f, c) => { const b = P.length / 3; for (const [a, h, d] of [[-x, y0, z0], [x, y0, z0], [x, y1, z0 *
+   → cd C:/Users/Yqh/Desktop/Opus/pelican-limit
+CUT=700 bash dev/g.sh art8 "(await import('/dev/roads_g.js'),await import('/dev/fauna_g.js'),await import('/dev/review/art_s.js'),AG.free(),window.D2=(s,b,u,yw,h)=>{const q=G.world.sites[s];const y=Math.max(q.y,G.world.heightAt(q.x-Math.sin(yw)*b,q.z-Math.cos(yw)*b))+u;return RG.cam(q.x-Math.sin(yw)*b,y,q.z-Math.cos(yw)*b,yw,-Math.atan2(y-q.y,b),h)},window.NZ=AG.find('nazca'
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > src/peru/softshadow.js <<'E'
+// 阴影贴图只管玩家身边十几米；再远的活物和车，各铺一片沿太阳拉长的软影。一次画完，与贴图边缘互相淡接。
+// 影形是算出来的：身体当椭球投到地面，脚到身体之间扫出一道较淡的腿影。颜色按“天光 /（天光＋日光）”逐通道乘到地上，已在楼影山影里的不再变暗。
+import * as THREE from 'three'; import { U, GLSL_ATMOS, GLSL_CITY, clamp, smooth } from '../common.js';
+import { LEN, HT, BIRDK } from './fauna_body.js';
+const NEAR = 9, FAR = 72;
+export function createSoftShadow({ scene, world: W, sky, quality = 2 }) {
+  const MAX = quality ? 220 : 110, G = new THREE.InstancedBufferGeometry(), P = [], I = []; for (let j = 0; j <= 2; j++) for (let i = 0; i <= 2; i++) P.push(i - 1, 0, j - 1); for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const
+   → 5:export const LEN = { dolphin: 2.2, boto: 2.5, whale: 12.6, caiman: 3.7, anaconda: 4.6, lizard: .34, frog: .03, turtle: .5, crab: .16, lion: 2, bull: 2.8 }; for (const k in QUAD) LEN[k] = QUAD[k].H * (QUAD[k].tail ? 1.6 : 1.3); for (const k in BIRD) LEN[k] = BIRD[k].B * 2.1;
+6:export const HT = { lion: .85, bull: 1.2, caiman: .4, turtle: .16, crab: .06, frog: .02, lizard: .05, anaconda: .15, dolphin: .5, boto: .5, w
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/softshadow.js';s=open(p,encoding='utf-8').read()
+s=s.replace("import { LEN, HT, BIRDK }","import { LEN, HT }").replace("b.bird || BIRDK?.has?.(b.kind)","b.bird")
+s=s.replace(".multiply(sun.shadow.camera.matrixWorldInverse.copy(V.lookAt(",".multiply(V.lookAt(").replace(".setPosition(sun.position)).invert());",".setPosition(sun.position).invert());")
+open(p,'w',encoding='utf-8').write(s)
+p='src/peru/main.js';s=open(p,encoding='utf-8',newline='').read()
+a="import { createWeather } from './weather.js';"; assert s.count(a)==1; s=s.replace(a,a+" import { createSoftShadow } from './softshadow.js';")
+a="fx.fish.object.visible = f
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat dev/cg.sh; (time C=2 timeout 118 bash dev/g.sh s4 "(await import('/dev/roads_g.js'),await import('/dev/fauna_g.js'),await import('/dev/review/art_s.js'),AG.free(),window.NZ=AG.find('nazca',.05),await AS.row('sheep',NZ[0],NZ[1],16,[6,12,18,24,30,36],{cp:.12}))" "AS.near(AS.L[4],3,1.2,1)" "AS.near(AS.L[1],3,1.2,1)" "JSON.stringify([G.softShadow.n,G.softShadow.un.uTint.value.toArray(),G.cost.soft])") 2>&1 | tail -20; ls -t shots shots/g | head -5
+   → 351:  const sd = uE.sd.value, md = uE.md.value, c0 = new THREE.Color(), c1 = new THREE.Color(), c2 = new THREE.Color(), H = new THREE.Color(), GL = new THREE.Color(), amb = SKY.uAmb.value;
+#!/bin/bash
+# bash dev/g.sh 前缀 "表达式"… ：在真正的游戏（peru.html?test）里跑，截图拼成 shots/g/前缀.jpg。MOD=roads,flora 只装部分模块
+p=$1; shift; mkdir -p shots/g; rm -f shots/g/$p-*.png; node dev/shot.mjs "peru.html?test&q=${Q:-2}${MOD:+&m=$MOD}" shots/g/$
+   → #!/bin/bash
+# bash dev/cg.sh 前缀 "表达式"… ：同 g.sh，先载入 dev/art_c.js，错误去重
+cd C:/Users/Yqh/Desktop/Opus/pelican-limit; p=$1; shift; f=$1; shift
+MOD=${MOD-people,items,survive,fauna} CUT=${CUT:-260} C=${C:-4} bash dev/g.sh $p "(await import('/dev/art_c.js'),$f)" "$@" | grep -v "^    at\|(eval" | sort | uniq -c | sort -rn | head -${N:-12}
+
+real	1m58.257s
+user	0m0.138s
+sys	0m0.215s
+shots/g:
+pf1.jpg
+pf1-3.png
+f3-e-snap.png
+pf1
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "\bamb\b" src/sky.js | cut -c1-260 | head -5; cat > dev/s4.sh <<'E'
+cd C:/Users/Yqh/Desktop/Opus/pelican-limit
+C=2 bash dev/g.sh s4 "(await import('/dev/roads_g.js'),await import('/dev/fauna_g.js'),await import('/dev/review/art_s.js'),AG.free(),window.NZ=AG.find('nazca',.05),await AS.row('sheep',NZ[0],NZ[1],16,[6,12,18,24,30,36],{cp:.12}))" "AS.near(AS.L[4],3,1.2,1)" "AS.near(AS.L[1],3,1.2,1)" "JSON.stringify([G.softShadow.n,G.softShadow.un.uTint.value.toArray(),G.softShadow.un.uExt.value,G.cost.soft])" "(await G.look(-1950,-520,.5,{h:16,n:30}))" "(await G.look(-1950,-520,.5,{h:10,n:30}),JSON.stringify([G.softShadow.n,G.cost.soft]))"
+E
+bash
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/people_geo.js | head -60 | cut -c1-2600
+   → Command running in background with ID: bj9iudm33. Output is being written to: C:\Users\Yqh\AppData\Local\Temp\claude\6bceae45a24e1d76\1aedc201-22f5-4822-aed2-200bceeb98ac\tasks\bj9iudm33.output. If it exits while you are still working you will be notified, but it is terminated when you give your final response and no notification can follow that — so do not end your turn to wait for it; if you need its result, wait f
+   → // 秘鲁人的几何（自 src/game/people_geo.js 分出）：写实比例的身体 + 现代便装零件；传统件、劳作工具、节日行头在 people_wear.js。每个零件只搭一次，按人群拼装。
+// 静止姿态 = 双臂下垂 50° 的 A 字站姿，骨骼静止旋转全为单位阵；胖瘦高矮靠骨骼缩放与顶点形变，不另做模型。
+import * as THREE from 'three'; import { clamp, lerp, smooth, rng } from '../common.js'; import { Geo as Geo0, interp } from '../game/birds_geo.js';
+// 远档的盒子：四边形截面要转 45°，不然会变成菱形
+export class Geo extends Geo0 { box(cx, cy, cz, w, h, d, o = {}) { if (!this.L 
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 351p src/sky.js | cut -c1-1200; grep -n "uAmb" src/sky.js | cut -c1-200 | head -8; grep -n "person\b\|export const KINDS\|KINDS = " src/peru/people_spec.js | cut -c1-500 | head; grep -n "S.p = " dev/artc.html | cut -c1-900; cat dev/ac.sh; cat shots/g/s4.txt
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cut -c1-3200 src/peru/people_mat.js
+   →   const sd = uE.sd.value, md = uE.md.value, c0 = new THREE.Color(), c1 = new THREE.Color(), c2 = new THREE.Color(), H = new THREE.Color(), GL = new THREE.Color(), amb = SKY.uAmb.value;
+17:  uAmb:      { value: new THREE.Color(.3, .4, .6) },  // 天空半球平均辐亮度（照度/π）
+351:  const sd = uE.sd.value, md = uE.md.value, c0 = new THREE.Color(), c1 = new THREE.Color(), c2 = new THREE.Color(), H = new THREE.Color(), GL = new THREE.C
+   → // 秘鲁人的材质（自 src/game/people_mat.js 分出）：一份着色器画皮肤/五官/头发/布料。加了背布、裙边、披风、毛线帽等织纹，高原晒红的脸颊，各地的鞋面土色。
+// 骨骼姿态与个体参数都从 tP 取（每人一行）。
+import * as THREE from 'three'; import { U, atmosphere, GLSL_NOISE } from '../common.js'; import { NB, CA, SA } from './people_geo.js';
+export const QP = NB * 3, QV = QP + 8, WID = QV + 8;
+// 贴花图集 4×4：字、标、书页、黑板、报纸。全是画出来的
+// 地方色：脸颊的红、鞋面的土（main 每次换地区时改）
+export const PU = { uCheek: { value: 0 }, u
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import re
+p='src/peru/softshadow.js';s=open(p,encoding='utf-8').read()
+i=s.index("    const sky_ = c =>");j=s.index("un.uTint.value.set(")
+s=s[:i]+"    const t = c => { const a = am[c] * .95, d = sun.color[c] * S * el / Math.PI; return clamp(a / (a + d), .12, 1); }; "+s[j:]
+open(p,'w',encoding='utf-8').write(s)
+E
+cat shots/g/s4.txt; M=people C=4 timeout 110 bash dev/ac.sh p0 "S.p([['cityM',3]],{head:true,d:.55,a:.35})" "Object.keys((await import('/src/peru/people_spec.js')).KINDS).join(' ')"; sed -n '11,110p' src/peru/people_spec.js | cut -c1-900
+   →       1 0 "0 181 0.94"
+      1 1 "lm lo of sur ven obr lf lw casera pesca pes est noche am camp pm puna taq af cus pun caj uf tf um sm sf ship kl sch ka ks ser gua tm tf_ dmor ddia dpol dmus dhf dhm dwaq duku dmf dmm"
+export const KINDS = {
+  lm: { p: 'cm', role: 'vecino', one: [[['cap', 3], ['beanie', .6], [null, 7]], [['glasses', 1.4], ['shades', .8], [null, 8]], [['casaca', 2], ['polo', 3], ['hoodie', 1.6], ['chom
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat shots/g/s4.txt; cat > dev/fq.sh <<'E'
+M=people C=4 timeout 115 bash dev/ac.sh ${1:-p0} "S.p([['lm',3]],{head:true,d:.5,a:.35})" "S.p([['lf',5]],{head:true,d:.5,a:.35})" "S.p([['lo',4]],{head:true,d:.5,a:.35})" "S.p([['lw',2]],{head:true,d:.5,a:.35})" "S.p([['af',6]],{head:true,d:.5,a:.35})" "S.p([['sm',7]],{head:true,d:.5,a:.35})" "S.p([['kl',2]],{head:true,d:.5,a:.35})" "S.p([['tm',4]],{head:true,d:.5,a:1.2})" "S.p([['lf',9]],{head:true,d:.6,a:2.6})" "S.p([['lm',12]],{head:true,d:.6,a:2.2})" "S.p([['lw',3],['lo',7],['camp',4],['pun',2]],{d:3.2,h:1.3,ty:.9})" "S.p([['lm',3]],{d:.7,h:.9,ty:.82,a:.9,tx:.15})"
+E
+bash dev/fq.sh p0
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/p0.jpg
+   →       1 0 "0 163 0.94"
+      1 1 "0 163 0.87"
+      1 10 "0 163 0.87,0.90,0.89,0.90"
+      1 11 "0 163 0.94"
+      1 2 "0 163 0.94"
+      1 3 "0 163 0.91"
+      1 4 "0 163 0.86"
+      1 5 "0 163 0.94"
+      1 6 "0 163 0.69"
+      1 7 "0 163 1.02"
+      1 8 "0 163 0.87"
+      1 9 "0 163 0.96"
+   → [图]
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/s4.jpg
+   → [图]
+【跑】cat C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/s4.txt
+   → [error] THREE.WebGLProgram: Shader Error 0 - VALIDATE_STATUS false
+Material Name: 
+Material Type: ShaderMaterial
+Program Info Log: Fragment shader is not compiled.
+WARNING: 0:71: '[]' : Performance: dynamic indexing of vectors and matrices is emulated and can be slow.
+WARNING: 0:71: '[]' : Performance: dynamic indexing of vectors and matrices is emulated and can be slow.
+WARNING: 0:71: '[]' : Performance: dynamic ind
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/s4.jpg
+【跑】cat C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/s4.txt
+   → [图]
+   → [error] THREE.WebGLProgram: Shader Error 0 - VALIDATE_STATUS false
+Material Name: 
+Material Type: ShaderMaterial
+Program Info Log: Fragment shader is not compiled.
+WARNING: 0:71: '[]' : Performance: dynamic indexing of vectors and matrices is emulated and can be slow.
+WARNING: 0:71: '[]' : Performance: dynamic indexing of vectors and matrices is emulated and can be slow.
+WARNING: 0:71: '[]' : Performance: dynamic ind
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+p='src/peru/softshadow.js';s=open(p,encoding='utf-8').read()
+s=s.replace("fragmentShader: GLSL_ATMOS + GLSL_CITY","fragmentShader: 'uniform float uNight;\\n' + GLSL_ATMOS + GLSL_CITY")
+open(p,'w',encoding='utf-8').write(s)
+E
+sed -i 's/"(await G.look(-1950,-520,.5,{h:16,n:30}))" "(await G.look(-1950,-520,.5,{h:10,n:30}),JSON.stringify(\[G.softShadow.n,G.cost.soft\]))"/"(await G.look(1130,-930,2,{h:9,n:30}),JSON.stringify([G.softShadow.n,G.cost.soft]))" "(await G.look(-1950,-520,2,{h:12,n:30}))"/' dev/s4.sh
+sed -n 61,200p src/peru/people_geo.js | cut -c1-1700; cut -c1-1300 src/peru/people_body.js | sed -n 20,60p; grep -n "headPt\|EYE" 
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; bash dev/s4.sh > shots/g/s4.txt 2>&1; tail -20 shots/g/s4.txt
+   → function shirt(g) { g.mat(PK.CLOTH, '#fff', 2); shell(g, .862, 1.462, (v, a, y) => .003 + .013 * smooth(.99, .87, y) + .0035 * sin(a * 7 + y * 40) * smooth(1.12, .95, y) + .002 * sin(a * 5 - y * 60) * ga(y - 1.08, .08), 0, { nu: 40, nv: 22, uvf: (u, v) => [u * 7, v * 4.2] });
+  g.mat(PK.CLOTH, '#fff', 2, 0); g.grid(g.s(26), 5, (u, v, q) => { const a = u * 2 * PI, r = [.058, .066, .070, .068, .062, .057][Math.round(v 
+   → Command running in background with ID: bj8x309i1. Output is being written to: C:\Users\Yqh\AppData\Local\Temp\claude\6bceae45a24e1d76\1aedc201-22f5-4822-aed2-200bceeb98ac\tasks\bj8x309i1.output. If it exits while you are still working you will be notified, but it is terminated when you give your final response and no notification can follow that — so do not end your turn to wait for it; if you need its result, wait f
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "lips\|\.old\b" src/peru/people*.js | grep -v spec | cut -c1-120; grep -o ".\{120\}b\.lips.\{60\}\|.\{120\}q\.lips.\{40\}" src/peru/people*.js; python - <<'E'
+p='src/peru/people_geo.js';s=open(p,encoding='utf-8').read()
+def R(a,b):
+    global s
+    assert s.count(a)==1,(s.count(a),a[:90]); s=s.replace(a,b)
+i=s.index("export function headPt"); j=s.index("export const dirOf")
+s=s[:i]+r'''// 头面：X=离中线毫米数，Y=离头心毫米数。眼 (31,8)，鼻尖 -25，口缝 -54，颏 -100
+export function headPt(dx, dy, dz, th, q) { const ax = abs(dx), F = smooth(.05, .5, dz), X = ax * 74.5, Y = dy * 116, h = hypot(dx, dz) || 1, t = ax / h; let x = dx * (1 + (dz > 0 ? .45 * t * t * (1 - t * 
+   → src/peru/people.js:78:  function angry(b, T = 6) { if (b.kid || b.old && R() < .5) { go(b, 'watch', 3); return; } const 
+src/peru/people.js:114:      case 'chase': { b.lookAt = 1; const d = near(b), hm = b.post || b; b.setGait(d < 2.4 ? hasB
+src/peru/people_body.js:15:  D[q] = m0; D[q + 1] = m1; D[q + 2] = b.gait === 'ragdoll' && b.sv > .7 ? .9 : max(b.blink, 
+src/peru/people_pose.js:58:  if (b.sp.human && b.old && g
+【说】You've hit your 5-hour limit · resets 10:50am (Asia/Shanghai)

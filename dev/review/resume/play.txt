@@ -1,0 +1,651 @@
+【说】我先读分给我的条目。
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; ls; wc -c dev/review/findings.json docs/peru/*; wc -lc src/peru/*.js src/game/input.js; python - <<'E'
+import json,io,sys
+sys.stdout.reconfigure(encoding='utf8')
+d=json.load(open('dev/review/findings.json',encoding='utf8'))
+for k,v in d.items():
+  print('#####',k,[x for x in v if x!='findings'],len(v['findings']))
+for i,f in enumerate(d['新手实玩']['findings'],1): print(i,json.dumps(f,ensure_ascii=False,indent=0))
+E
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import json,io,sys
+sys.stdout.reconfigure(encoding='utf8')
+d=json.load(open('dev/review/findings.json',encoding='utf8'))
+for i,f in enumerate(d['代码与存档']['findings'],1): print(i,json.dumps(f,ensure_ascii=False,indent=0))
+print('=====')
+print(json.dumps(d['画面']['findings'][14],ensure_ascii=False,indent=0))
+print(json.dumps(d['性能与内存']['findings'][10],ensure_ascii=False,indent=0))
+for k,v in d.items():
+  for x in v:
+    if x!='findings': print(k,x,v[x])
+E
+   → HANDOFF.md
+dev
+dist
+docs
+game.html
+index.html
+node_modules
+package-lock.json
+package.json
+peru.html
+shots
+src
+tools
+world.html
+ 78653 dev/review/findings.json
+ 52705 docs/peru/ARCH.md
+  8344 docs/peru/CONTRACT.md
+  4240 docs/peru/DESIGN.md
+ 47985 docs/peru/ECO.md
+ 60425 docs/peru/LIFE.md
+252352 total
+      3 3344952 src/peru/data.js
+     78   31703 src/peru/fauna.js
+    138   55198 src/peru/fauna_ai.js
+     96   4165
+   → <persisted-output>
+Output too large (30.2KB). Full output saved to: C:\Users\Yqh\.claude\projects\C--Users-Yqh-Desktop-Opus\1aedc201-22f5-4822-aed2-200bceeb98ac\tool-results\bnwe31q2i.txt
+
+Preview (first 2KB):
+1 {
+"title": "被巡警网走后，在救助站淡入时按 Z 睡觉，醒来永久不能动",
+"severity": "严重",
+"evidence": "e4.mjs，用真实按键复现。被网住约 3 秒后到救助站，此时 p.frozen=true、wanted=0。按 Z 后 sleeping=1、fz=true。按空格醒来，再按住 W 2.5 秒只移动 0.05 米，状态为 {sleeping:0, frozen
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; F=C:/Users/Yqh/.claude/projects/C--Users-Yqh-Desktop-Opus/1aedc201-22f5-4822-aed2-200bceeb98ac/tool-results/bnwe31q2i.txt; ls -la $F; python - <<'E'
+import sys
+sys.stdout.reconfigure(encoding='utf8')
+s=open('C:/Users/Yqh/.claude/projects/C--Users-Yqh-Desktop-Opus/1aedc201-22f5-4822-aed2-200bceeb98ac/tool-results/bnwe31q2i.txt',encoding='utf8').read()
+i=s.index('"title": "死亡界面刷新')
+print(s[i:i+14000])
+E
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat docs/peru/CONTRACT.md docs/peru/DESIGN.md; cat dev/g.sh; ls dev dev/review
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/main.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/survive.js
+   → -rw-r--r-- 1 Yqh 197121 30910 Dec 25 07:28 C:/Users/Yqh/.claude/projects/C--Users-Yqh-Desktop-Opus/1aedc201-22f5-4822-aed2-200bceeb98ac/tool-results/bnwe31q2i.txt
+"title": "死亡界面刷新页面，这次死亡就当没发生",
+"severity": "重要",
+"evidence": "e4.mjs：先 g.save()，再饿死，此时 {dead:true, gen:1, deaths:1}。刷新后点“接着活”，变成 {dead:false, hp:100, gen:1, deaths:0, 死亡手记 0 条}。\n原因：dead 事件里没有存档；刷新触发的 visibilitychange→ui.pause 又因为 S()?.dying 直接返回。reborn()
+   → // 生存核心：六条体征、伤病、死亡与换代、睡眠、厄尔尼诺与各种危机、手记、足迹地图。只算数，不画界面（ui.js 读 g.survive）。
+import * as THREE from 'three'; import { U, atmosphere, clamp, lerp, smooth, damp, rng } from '../common.js';
+export const ILL = {
+  wing: { n: '翅伤', t: '左翅抬不起来', cure: '歇着，吃饱，别硬飞' }, cut: { n: '割伤', t: '在流血', cure: '会自己结痂。脏了就不好说' }, infect: { n: '感染', t: '伤口发烫', cure: '某种叶子嚼碎了敷上' }, gut: { n: '肚子坏了', t: '吃下去的留不住', cure: '黏土、酸果子，或者饿着' }, worm: { 
+   → // 《喙湾》秘鲁版主程序：装配世界、固定顺序的每帧流程、事件总线、存档、测试钩子。
+import * as THREE from 'three'; import { U, clamp, lerp, smooth, damp } from '../common.js';
+import { createSky } from '../sky.js'; import { createFX } from '../fx.js'; import { createPost } from '../post.js'; import { loadData, createWorld } from './world.js'; import { createTerrain } from './terrain.js'; import { createShade } from './shade.js'; import { createWater } from
+   → # 模块契约（秘鲁版，src/peru/）
+
+坐标：米，+X 东，+Z 南，Y 上，海平面 0，朝向 yaw 前方 = (sin, cos)。世界 x∈[-4800,4800] z∈[-3150,3150]，海拔 -41…1247。
+three r188，原生 ES 模块，无外部资源，一切程序化生成。全部内置材质必须过 `atmosphere(mat, hook, key)`（src/common.js），否则没有雾、楼影、山影、夜灯。自写 ShaderMaterial 拼 GLSL_ATMOS + GLSL_CITY 且 uniforms 用 `...U`。
+
+## 已有（不要改；要改先在回报里说明）
+- `world.js` `createWorld(data)` → world：`heightAt(x,z)` 精确地面；`coarse`（无岩石细节）；`slopeAt`；`cover.{flow,ice,green,for
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/items_def.js; cat src/peru/modules.js src/peru/weather.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; head -c 29000 src/peru/items.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; tail -c +29001 src/peru/items.js; echo; echo =======UI; cat src/peru/ui.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/ui_css.js src/game/input.js src/game/snap.js src/game/cam.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/player.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/garage.js
+   → // 物品、配方、可建造物的数据表。数值都在这里调。
+// 物品：n 名 w 重(喉囊容量 9) eat 饱食 h2o 水分 hp cure 解什么 bad [病, 概率] col 颜色 geo 外形 tags
+export const ITEMS = {
+  anchoveta: { n: '鳀鱼', w: .15, eat: 4, h2o: 2, col: [.30, .42, .50], geo: 'fish', s: .5, rot: 14 }, pejerrey: { n: '银汉鱼', w: .3, eat: 8, h2o: 3, col: [.62, .68, .66], geo: 'fish', s: .75, rot: 14 }, lisa: { n: '鲻鱼', w: .8, eat: 18, h2o: 7, col: [.36, .40, .40], geo: 'fish', s: 1.15, rot: 1
+   → // 车船总管：造型登记、生成与回收、路边停车、远近细节、近处可站可撞的动态碰撞盒、搭便车、撞人撞物、偷车、淡水行船、存档。
+import * as THREE from 'three'; import { clamp, lerp, smooth, damp, U, rng } from '../common.js'; import { createFleet } from './veh_batch.js';
+import { DEFS as CARD } from './veh_types.js'; import { DEFS as SMALL } from './veh_small.js'; import { DEFS as BOATS } from './veh_boats.js';
+const R = Math.random, TAU = Math.PI * 2, wrap = a => a - TAU * Math.r
+   → // 手记是纸，屏幕上的字直接压在画面上。纸色取自旧信纸，红取自安第斯织物的胭脂虫红。
+export const CSS = `
+#ui{--ink:#2b1f17;--paper:#e9dcc0;--paper2:#dccba8;--red:#a5281f;--faint:#7c6750;--lt:#f7efdf;font-size:16px}
+#u{position:absolute;inset:0;color:var(--lt);--song:"Noto Serif SC","Songti SC","STSong","SimSun",serif;--kai:"Kaiti SC","STKaiti","KaiTi",var(--song)}
+#u .hid{display:none!important}#hud{position:absolute;inset:0;transition:opacity .4s}#hud.off
+   → // 秘鲁版玩家（自 src/game/player.js 分出）：水面随处可有、能飞上高原、山坡与崖顶有抬升气流、河水会带着走、不会自动回血。
+// 玩家：走、跑、跳、飞、游、潜、骑车、驾驶、翻滚。只管运动与姿态；攻击与喉囊在 combat.js。
+import * as THREE from 'three'; import { U, clamp, lerp, smooth, damp } from '../common.js'; import { createPelBody } from '../game/pelbody.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), G = 9.81, TAU = Math.PI * 2; export const wrapA = a => ((a + Math.PI) % TAU + TAU) % T
+   → // 采集、喉囊、合成、建造。物品模型实例化绘制；散落物按格确定性生成，取走后过几天再来。
+import * as THREE from 'three'; import { U, atmosphere, clamp, lerp, smooth, damp, rng } from '../common.js'; import { ITEMS, RECIPES, PLANS, LOOT, FISH } from './items_def.js'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+const CELL = 40;
+function shape(k, s = 1) { const B = (g, x = 0, y = 0, z = 0) => { g = g.index ? g.toNonIndexed() : g;
+   → <persisted-output>
+Output too large (30.7KB). Full output saved to: C:\Users\Yqh\.claude\projects\C--Users-Yqh-Desktop-Opus\1aedc201-22f5-4822-aed2-200bceeb98ac\tool-results\bx9nx7ilm.txt
+
+Preview (first 2KB):
+�太大了。'); if (S().crisis('swell') && b.y < 2.6) it.hitBuild(b, h * 14, '浪卷走的。'); } }
+  // ── 格子 ──
+  let cT = 0, cd = -1; function recalcCells(dt) { if ((cT -= dt) > 0) return; cT = .4; if (cd !== Math.floor(g.d
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import sys
+sys.stdout.reconfigure(encoding='utf8')
+s=open('src/peru/items.js',encoding='utf8').read()
+i=s.index("if (q.wind > 10 && P.hp < 300)")
+t=s[i:]
+i=t.index("  const M = new THREE.Matrix4()")
+print(t[:400]); print(t[i+700:])
+E
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; head -c 28500 src/peru/ui.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "stepCaught\|snatch\|wanted\|p.frozen\|hurt(" src/peru/people.js | cut -c1-2600; echo; cat src/peru/people_ev.js
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "api\.\|function go\|stash\|frozen\|dropMine" src/peru/interiors.js | cut -c1-3500 | head -c 28000
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "catchFish\|threat\|flock\|huddle\|lobo\|steal\|robber\|gull\|sealion" src/peru/fauna_ai.js src/peru/fauna.js | cut -c1-1800 | head -c 29000
+   → if (q.wind > 10 && P.hp < 300) it.hitBuild(b, h * (q.wind - 9) * 2.4, '风太大了。'); if (S().crisis('swell') && b.y < 2.6) it.hitBuild(b, h * 14, '浪卷走的。'); } }
+  // ── 格子 ──
+  let cT = 0, cd = -1; function recalcCells(dt) { if ((cT -= dt) > 0) return; cT = .4; if (cd !== Math.floor(g.day / 3)) { cd = Math.floor(g.day / 3); cells.clear(); const n = day(); for (const k in taken) if (taken[k] < n) delete 
+ 1 ? 'driedfish'
+   → // 界面：平时只有身体、喉囊和一句话；其余全在手记里。
+import * as THREE from 'three'; import { U, clamp, smooth, damp } from '../common.js'; import { ITEMS, PLANS } from './items_def.js'; import { CSS } from './ui_css.js'; import { icon, pelican, createChart } from './ui_draw.js';
+const E = (t, c, par, txt) => { const e = document.createElement(t); if (c) { if (c[0] === '#') e.id = c.slice(1); else e.className = c; } if (txt !== undefined) e
+   → 19:  let wanted = 0, tS = 0, tA = 0, sayT = 0, seenCop = 0, caught = null, reg = null, regV = 'lima', regK = null, stealT = 0, music = null, uid = 1, frameN = 0; const near = o => hypot(o.x - p.pos.x, o.z - p.pos.z), ITEMS = () => g.items?.ITEMS || {}, noteK = (k, t) => { if (!g.survive?.note) return; if (seen[k]) return; seen[k] = 1; g.survive.note('custom', 'gente_' + k, t); };
+79:  function wAdd(n) { if (!n) retur
+   → 6:  const taken = {}, opened = {}, stash = {}, fedAt = {}, edges = b => g.urban?.ownStyles?.includes(b.style) ? g.urban.edgesOf(b) : null, dayN = () => g.day + g.hour / 24;
+10:    if (s.uros) { const IS = [[1535, 2150, 17, 13.5, 6, .2], [1573, 2168, 13, 11, 4, 1.3], [1592, 2208, 15, 12, 5, 2.4], [1549, 2196, 11, 9.5, 3, .8]]; IS.forEach(([x, z, rx, rz, n, rot], id) => { const S = 100 + id * 7; for (let i = 0; i < n; 
+   → src/peru/fauna_ai.js:37:      case 'steal': { const t = b.goal; if (!t || !g.items.builds.includes(t.b)) { go(b, 'roam'); wander(b); break; } b.gait = 'stalk'; if (d < 5 && !p.frozen && p.speed > .5) { go(b, 'flee'); b.tx = b.x * 2 - P.x; b.tz = b.z * 2 - P.z; break; } if (walk(b, t.b.x, t.b.z, 1.6, dt, { ...mo, stop: .7, ghost: 1 })) { b.gait = 'eat'; if ((b.gn = (b.gn || 0) + dt) > 2) { b.gn = 0; const q = t.b; if 
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "catchFish\|nearest\|school\|bait\|fishK\|dive\|gannet\|frenzy" src/peru/fauna_swarm.js | cut -c1-3500 | head -c 26000
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 20,66p src/peru/fauna.js | cut -c1-1400; echo ----; grep -n "lobo\|sealion\|FOOD\|why === 'rob'\|rob(" src/peru/fauna_ai.js src/peru/fauna_data.js| cut -c1-900
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat src/peru/sound.js | cut -c1-1500 | head -45; echo; cat dev/shot.mjs dev/review/eng.mjs dev/review/bot.js dev/review/np.mjs; cat dev/review/e3.mjs | head -60; cat dev/buildperu.mjs | head -30; git log --oneline | head -3; git status --short | head -30
+   → 35:  const mkSchool = (key, i, j, G, sea) => { const r = rng(h2(i, j, (g.day * 3 + g.hour / 8) | 0)); let x = (i + r()) * G, z = (j + r()) * G; const k = g.survive?.fishK?.(x, z) ?? .8, pr = r(); if (pr > (sea ? .16 + .62 * k : .30 + .45 * k)) return null; let wy = -99, dep = 0; for (let t = 0; t < (sea ? 2 : 14); t++) { wy = W.sea(x, z); dep = wy > -90 ? wy - W.heightAt(x, z) : 0; if (dep > (sea ? 1.6 : .7)) break; 
+   →   function spot(at, cx, cz, r, G = G0) { const rx = () => cx + (r() - .5) * G, near = (at === 'shore' || at === 'surf' || at === 'wade' || at === 'treeshore'), tries = near ? 80 : 14; for (let i = 0; i < tries; i++) { const x = rx(), z = cz + (r() - .5) * G, h = W.heightAt(x, z), wy = W.sea(x, z), wet = wy - h; switch (at) { case 'water': if (wet > 1) return { x, z }; break; case 'wade': if (wet > .05 && wet < .55) r
+   → <persisted-output>
+Output too large (35.9KB). Full output saved to: C:\Users\Yqh\.claude\projects\C--Users-Yqh-Desktop-Opus\1aedc201-22f5-4822-aed2-200bceeb98ac\tool-results\bx2icthby.txt
+
+Preview (first 2KB):
+// 声音：素材沿用旧版的合成音色库；这里管空间化、各地环境床、天气、主角身体声、事件，以及偶尔飘来的几句曲子。
+import { U, clamp, lerp, smooth, damp } from '../common.js'; import { loadBank } from '../game/sound_bank.js'; import { createSeq, matchRate } from '../g
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 8,41p src/peru/sound.js | cut -c1-2200
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat dev/shot.mjs dev/review/eng.mjs; echo ======; cat dev/review/bot.js; echo =====; cat dev/review/np.mjs
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat dev/review/e4.mjs dev/review/e6.mjs | cut -c1-900 | head -120; git rev-parse --show-toplevel; git status --short | head -40; git log --oneline | head -3; ls -la --time-sort=yes src/peru | head -12; cat src/peru/people_lines.js | head -20 | cut -c1-600; sed -n 60,66p src/peru/people.js | cut -c1-1500; grep -n "REFUGE" src/peru/people*.js | cut -c1-500
+   → export function createSound(g) {
+  const W = g.world, B = new Map(), raw = [], vol = { m: .8, mus: .6 }, api = { get live() { return live; } }; let ctx = null, ready = false, live = false, N = null, seq = null, hidden = false; if (!globalThis.AudioContext) return Object.assign(api, { ui() { }, setVol() { }, setHidden() { } });
+  const put = v => { const b = ctx.createBuffer(v.d.length, v.d[0].length, v.sr); v.d.forEa
+   → // node dev/shot.mjs <页面路径> <输出前缀> "<js 表达式1>" "<js 表达式2>" ...   可选 --size=1280x720 --wait=ms
+// 页面准备好后要设 window.__ready = true。每个表达式在页面里 await 执行后截一张图：<前缀>-0.png, -1.png …
+// 表达式若返回非 undefined 值会打印出来。控制台错误会打印。
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+// 全机最多同时两个浏览器（内存紧），多出来的排队
+const LOCK = i => path.join(os.tmpdir(), 'pelican-shot-'
+   → export default async ({ open, log }) => {
+  let p = await open(); await p.go(); await p.btn('睁开眼'); await p.waitForTimeout(400);
+  // 真实键盘：被巡警网住后按 Z
+  log('网住', await p.ev(`G.goto(-1950,-520,0);G.run(1);const b=G.people.list[0];G.player.pos.y;const C=G.people;C.wanted=2;const c=C.C;return {n:C.list.length}`));
+  log('抓', await p.ev(`const P=G.player,L=G.people;let k=0;G.on('caught',()=>window.__c=1);for(;k<4000&&!win
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat peru.html | cut -c1-600; mkdir -p dev/f3base && cp -r src dev/f3base/src && cp peru.html dev/f3base/; du -sh dev/f3base; cat dev/server.mjs | head -20; cat dev/review/q_p2.txt | head -5; ls -t src/peru | head; cat .gitignore; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 1,75p src/peru/world.js | grep -n "deep\|fresh\|sea" | cut -c1-900 | head -20; sed -n 1,34p src/peru/fauna_swarm.js | cut -c1-900; sed -n 60,75p src/peru/fauna_ai.js | cut -c1-2500
+   → <!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>喙湾</title><meta name="claude:search" content="《喙湾·秘鲁》是一款在浏览器里玩的 3D 开放世界生存游戏。你是一只翅膀受伤的秘鲁鹈鹕，在以真实秘鲁为原型的世界里求生：利马老城与渔港、沙丘绿洲、安第斯高原、冰川、云雾林和亚马逊。">
+<style>html,body{margin:0;height:100%;background:#0b1420;overflow:hidden;overscroll-behavior:none;color:#fff;font-family:"PingF
+   → 44:  function fresh(x, z) { wt.y = -999; wt.id = null; wt.river = null; wt.fx = wt.fz = 0; for (const l of M.lakes) { const m = Math.max(l.rx, l.rz) * 1.3; if (Math.abs(x - l.x) < m && Math.abs(z - l.z) < m && lakeQ(l, x, z) < 1.12) { wt.y = l.y; wt.id = l.id; return wt; } } const s = rs.get(hk(Math.floor(x / RC), Math.floor(z / RC))); if (s) { let bd = 1e9; for (const q of s) { const X = x - q.a[0], Z = z - q.a[1], 
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -i 's#\./node_modules#../../node_modules#g' dev/f3base/peru.html; grep -rhn "BOT(" dev/review/*.js dev/review/*.sh dev/review/*.txt 2>/dev/null | cut -c1-260 | head; 
+cat > dev/review/f3.mjs <<'E'
+// node dev/review/f3.mjs <场景.mjs 路径> [base]：共用 shot.mjs 的两格浏览器锁；base = 用修前快照 dev/f3base
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+const LOCK = i => path.join(os.tmpdir(), 'pelican-shot-' + i); let slot = -1; const alive = p => { try { process.kill(p, 0); return true; } catch { return false; } }; process.on('exit', () => { if (
+   → (Bash completed with no output)
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat shots/f3_base.txt; grep -n "frozen" -r src/peru src/game/*.js --include=*.js -o | sort | uniq -c | sort -rn | head -20; grep -n "frozen" src/peru/{people,interiors_life,traffic,traffic_rail,fauna_ai,main,ui,garage,fauna}.js | grep -o ".\{70\}frozen.\{50\}"; echo; grep -rn "date()\|\.date(" src/peru | grep -o "^[^:]*:[0-9]*\|.\{90\}\.\?date(.\{120\}" | head -40; grep -rn "nest1" src/peru | cut -c1-60; grep -n "disturb" src/ocean.js src/peru/water.js | cut -c1-700; grep -rn "I\.fire\b" src/peru | cut -c1-100
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "due\b\|due =\|due(" src/peru/people*.js | grep -o ".\{160\}due.\{260\}" | head -8; grep -n "FEST\|when:" src/peru/people_places.js | cut -c1-900 | head -12; grep -n "api.use\|api.hint\|use:\|hint:" src/peru/people.js src/peru/traffic.js src/peru/fauna.js src/peru/traffic_rail.js | cut -c1-2200; grep -n "swim\|bank\|spread\|asym" src/game/pelbody.js | cut -c1-700 | head -30
+   → 50.5s 出生岛 笨 死 hunger 32h hp0 {"pelican":14,"病gut":1,"hunger":1} {"鱼":228,"吃":118,"醒dawn":1} | 7/64/62/58/0 19/43/41/80/0 7/43/41/100/0
+65.6s 出生岛 笨 死 ill(hunger) 15.4h hp0 {"病infect":1,"ill":1} {"鱼":258,"吃":56} | 7/64/62/58/0 19/20/43/92/0
+83.1s 出生岛 盲吸 死 ill(hunger) 25.2h hp0 {"病infect":1,"病gut":1,"ill":1} {"鱼":54,"吃":45,"醒dawn":1} | 7/64/62/58/0 19/28/97/62/0 7/10/95/62/0
+94.9s 出生岛 盲吸 死 ill(hunger) 10.1h hp0 {"病infec
+   → .d === id && s.note?.[0] === o.st); if (!sc) return '无此场景'; g.hour = o.h ?? (sc.h[0][0] + sc.h[0][1]) / 2; let d0 = g.day; for (let i = 0; i < 80 && !P.due(sc); i++) g.day++; if (!P.due(sc)) { g.day = d0; return '不到时候'; } const px = sc.x, pz = sc.z; g.goto(px + 9, pz + 9, 0); for (let i = 0; i < 3; i++) { g.frame(1 / 60); await tick(); } P.flush(); g.run(o.run ?? 3); const X = sc.o?.x ?? sc.x, Z = sc.o?.
+41:  P({ id:
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 1,6p src/game/pelbody.js | cut -c1-900; sed -n 33,60p src/game/pelbody.js | cut -c1-1600; grep -n "spread\|fold" src/pelican.js | cut -c1-500 | head -20; sed -n 44,52p src/peru/people.js | cut -c1-1300; grep -n "during\|const on =" src/peru/people*.js | head -3 | cut -c1-700; sed -n 150,155p src/peru/people.js | cut -c1-2500; sed -n 14,25p src/peru/traffic_rail.js | grep -n "hint\|use" | cut -c1-1200; cat shots/f3_base.txt | tail -n +10
+   → // 主角身体：把单车上的鹈鹕放到步行 / 飞行 / 游泳 / 驾驶 / 翻滚的世界里。group 原点 = 脚底，+Z 朝前。
+import * as THREE from 'three'; import { createPelican } from '../pelican.js'; import { clamp, lerp, smooth, damp } from '../common.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
+export const STAND = .215; // 站立时脚底在鹈鹕局部坐标里的高度（骨盆 .72，腿长 .52，留一点屈膝）
+export function createPelBody({ quality = 2, palette = null, low = 0
+【跑】mkdir -p /c/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cd C:/Users/Yqh/Desktop/Opus/pelican-limit; S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/r.py <<'E'
+import sys
+sys.stdout.reconfigure(encoding='utf8')
+class F:
+    def __init__(s,f): s.f='C:/Users/Yqh/Desktop/Opus/pelican-limit/src/'+f
+    def r(s,*prs):
+        t=open(s.f,encoding='utf8',newline='').read(); bad=0
+        for a,b in prs:
+            n=t.count(a)
+            if n!=1: print('!!',s.f.split('/')[-1],n,a[:90]); bad=1; continue
+            t=t.replace(a,b)
+        if bad: print('有未匹配，已写入其余')
+        open(s.f,'w',encoding='utf8',newline='').write(t)
+E
+cat > $S/a.py <<'E'
+from 
+   →   function neckCurve(B, T0, Hh, T1, L) { // Hermite，二分切线模长使弧长恒定
+    let lo = .05, hi = 3.2; const f = m => { let s = 0; tmpC.copy(B); for (let i = 1; i <= 16; i++) { hermite(i / 16, m, tmpD); s += tmpD.distanceTo(tmpC); tmpC.copy(tmpD); } return s; };
+    hB.copy(B); hH.copy(Hh); hT0.copy(T0); hT1.copy(T1); for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; f(m) < L ? lo = m : hi = m; } return (lo + hi) / 2; }
+ 
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/b.py <<'E'
+from r import F
+F('peru/player.js').r(
+("p.landT += dt; p.airT += dt; if (p.hurtT > 0) p.hurtT -= dt; ","p.landT += dt; p.airT += dt; if (p.hurtT > 0) p.hurtT -= dt; if (p.flutT > 0) p.flutT -= dt; "),
+("a.speed = 1; } else a.spread = smooth(.35, 0, p.landT) * .6; } }","a.speed = 1; } else a.spread = smooth(.35, 0, p.landT) * .6; } if (p.flutT > 0 && (p.mode === 'foot' || p.mode === 'swim')) { const u = 1 - p.flutT / .95, k = Math.sin(Math.min(1, u * 1.25) * Math.PI); a.spread = Math.max(a.spread, .95 * k); a.flap = Math.max(a.flap, k); f.phase += dt * 17; a.flapPhase = f.phase; a.bank += .62 * k + .10 * 
+   → src/game/ai.js:53:  function crime(type, x, z, sev) { if (ai.noCops || ai.immune) return; if (ai.disguise > g.time) { if (sev < 1.5) return;
+src/game/combat.js:16:  c.gulpIn = (type, extra) => { if (c.items.length >= c.cap) { g.emit('hint', { t: '喉囊满了' }); return false; } 
+src/game/combat.js:21:  c.poop = () => { if (poopT > 0) return; if (c.ammo < 1) { g.emit('hint', { t: '没货了，吃条鱼（E）再来' }
+src/game/combat.js:22:  c.e
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/c.py <<'E'
+from r import F
+F('peru/survive.js').r(
+("cure: '某种叶子嚼碎了敷上' }, gut","cure: '某种叶子嚼碎了敷上。没有叶子就吃饱，躺着，别下脏水' }, gut"),
+("s.ail = (id, v, why) => { const a = s.ills[id]; if (a) { a.v = clamp(a.v + v, 0, 100); return; } s.ills[id] = { v: clamp(v, 0, 100), t: 0 }; g.emit('ill',","s.ail = (id, v, why, quiet) => { const a = s.ills[id]; if (a) { a.v = clamp(a.v + v, 0, 100); return; } s.ills[id] = { v: clamp(v, 0, 100), t: 0 }; if (quiet) { s.known['ill:' + id] ??= { d: g.day, h: +g.hour.toFixed(1) }; return; } g.emit('ill',"),
+("else s.water += 3; } else { s.salt = 0;","else s.water += 3; s.known['hint:sea'] = 1; } 
+   → 222.9s 沙漠 观察 死 thirst 5.1h hp0 {"thirst":1} {"吃":2} | 7/64/62/58/0
+238.6s 沙漠 观察 死 hunger 13.4h hp0 {"broom":6,"病gut":1,"病infect":1,"病heat":1,"hunger":1} {"吃":23,"喝stale":15,"鱼":15,"醒hungry":120,"醒dead":1} | 7/64/62/58/0.01 19/28/8/80/0.1
+242.6s 高原 笨 死 dog(hunger) 2.3h hp0 {"dog":56,"病infect":1} {} | 7/64/62/58/0
+246.0s 高原 笨 死 dog(hunger) 2.4h hp0 {"dog":62.8,"病infect":1} {} | 7/64/62/58/0
+255.7s 高原 盲吸 死 hunger 6.5h h
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/d.py <<'E'
+from r import F
+F('peru/survive.js').r(("s.seen[i] = b.charCodeAt(i >> 3) >> (i & 7) & 1; } s.nino","s.seen[i] = b.charCodeAt(i >> 3) >> (i & 7) & 1; } catch { } s.nino"))
+F('peru/people.js').r(
+("function snatch(b) { caught = { t: 0, b }; p.frozen = true;","function snatch(b) { g.survive?.wake?.('danger'); caught = { t: 0, b }; p.freeze('caught', true);"),
+("c.f = 1; let best = REFUGE[0], bd = 1e9; for (const q of REFUGE) { const d = hypot(q[0] - p.pos.x, q[1] - p.pos.z); if (d < bd) { bd = d; best = q; } } const lost","c.f = 1; const nth = g.stats.rescate || 0, best = [...REFUGE].sort((a, b) => hypot(a[
+   → src/peru/interiors.js:48:  function fill() { const
+src/peru/interiors.js:62:  g.on('pick', e => { con
+for (const o of mine) if (!o.gone) { o.born = -999; o.fall = false; o.gone = true; } mine = []; const L = left(); if (L.length) stash[R.b.id + '/' + R.f] = L.map(o => { const q = pack(o); o.born = -999; o.fall = false; o.
+246.0s 高原 笨 死 dog(hunger) 2.4h hp0 {"dog":62.8,"病infect":1} {} | 7/64/62/58/0
+255.7s 高原 盲吸 死 hun
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/e.py <<'E'
+from r import F
+F('peru/items.js').r(
+# 存取
+("loose: loose.filter(o => !o.fall).map(o => [o.t, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2), o.born])","loose: loose.filter(o => !o.thrown && !o.gone && !o.own && o.y < 5000 && o.y > -800 && o.born > -50).map(o => [o.t, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2), o.born, o.fall ? 1 : 0])"),
+("taken, loose:","taken, wash: it.wash, thin, loose:"),
+("it.bag = (d.bag || []).filter(b => ITEMS[b.t]); it.plans = d.plans || {}; it.tried = d.tried || {}; it.cal = d.cal ?? 6; Object.assign(taken, d.taken); for (const [t, x, y, z, b] of d.loose || []) { cons
+   → v[0][0], r.mv[0][1]); if (!sc.float && !seat && !r.own && !sc.fx && hits(X, Z, .22, sc.gy)) { let f = 0; for (let 
+se || 0; b.seatH = r.sh ?? .42; b.team = r.team; b.own = !!r.own; b.mvi = 0; b.gait = b.act0; b.sleepy = b.act0 ==
+(wrap(faceP(b) - b.yaw)), mine = b.sc === sc && (b.own || b.r?.crew); if (!(d < 4 || f > -.1 && d < 13)) continue;
+u/people.js:82:  g.on('pick', ({ q }) => { if (!q?.own) return; const sc = 
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/f.py <<'E'
+from r import F
+import re
+f='C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/items.js'
+t=open(f,encoding='utf8',newline='').read()
+a=t.index("  function fishing(dt) {"); b=t.index("  function got(t, n) {"); c=t.index("\n",b)
+new='''  // 捕鱼：水面上瞎吸几乎没有收获。鱼群在哪要靠看：水下的影子、跳出来的鱼、扎下去的鸟。一口下去喉囊灌满水，得松开嘴沥干再来；同一片水越吸越稀。
+  const thin = {}, thinAt = (x, z) => { const k = Math.round(x / 45) + ',' + Math.round(z / 45), t = thin[k]; return [k, t ? Math.max(0, t[0] - (day() - t[1]) * 1.6) : 0]; }; let drain = false, diveT = 0, diveV = 0, vain = 0, sloshT = 0; it.wash = -9; p.slosh = 0;
+  g.on('plunge', e => { diveT = 1.1; di
+   → 295.8s 雨林 盲吸 死 pirana(hunger) 2.2h hp0 {"bite":8,"pirana":45} {"喝jungle":2,"鱼":18,"吃":3} | 7/64/62/58/0
+303.4s 雨林 观察 死 pirana(hunger) 5.8h hp0 {"bite":28,"pirana":30,"病worm":1} {"喝jungle":3,"吃":8,"鱼":1} | 7/64/62/58/0
+304.7s 雨林 观察 死 pirana(hunger) 1h hp0 {"pirana":45,"bite":12,"病infect":1} {"喝jungle":2,"鱼":4,"吃":3} | 7/64/62/58/0
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/g.py <<'E'
+from r import F
+F('peru/items.js').r(("(shore && (all || TIDE[t]))","(shore && (all || TIDE[t] && k0 !== 'port'))"))
+F('peru/garage.js').r(
+("['¡Oe, bájate!', '¡Mi carro!', '¡Ese pájaro!', '¡Ladrón!']","['哎，下来，causa', '我的车', '那只鸟，它坐进去了', '抓贼，抓那只鸟']"),
+("hint = () => { const v = pick(); return v","hint = () => { if (pp.mode === 'veh') { const v = pp.veh; return v && rideT < 7 ? { k: 'F', t: v.def.boat ? '下船' : '下车' } : null; } const v = pick(); return v"),
+("  let hitT = 0; const noted = {};","  let hitT = 0, rideT = 0; const noted = {};"),
+("  function step(dt) { for (const v of list) {","  function step(
+   →  src/game/input.js     |  7 ++++---
+ src/peru/garage.js    | 13 +++++++------
+ src/peru/interiors.js |  9 +++++----
+ src/peru/items.js     | 35 ++++++++++++++++++++++-------------
+ src/peru/items_def.js |  8 +++++---
+ src/peru/people.js    |  4 ++--
+ src/peru/player.js    | 16 ++++++++++------
+ src/peru/survive.js   | 34 ++++++++++++++++++++--------------
+ src/peru/terrain.js   | 16 ++++++++++++----
+ src/peru/weather
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cd C:/Users/Yqh/Desktop/Opus/pelican-limit; git diff --stat src/peru/main.js; cat > $S/h.py <<'E'
+from r import F
+import re
+f='C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/main.js'
+t=open(f,encoding='utf8',newline='').read()
+a=t.index("  g.save = () => { if (!g.started)"); b=t.index("  // 传送：把目的地的格子同步建好再露面")
+new='''  // 存不进浏览器时文本留在 memo 里，界面据返回值说实话；读不懂的存档挪到 -bad 键，不直接丢
+  const VER = 2, num = Number.isFinite; let memo = null; g.saveOK = (() => { try { localStorage.setItem(SAVE + '-t', '1'); localStorage.removeItem(SAVE + '-t'); return true; } catch { return false; } })();
+  g.saveText = () => JSON.stringify({ v: VER, dead
+   →       1 "name":"黑水牛轭湖"
+      1 "name":"鸟粪岛"
+      1 "name":"马丘比丘"
+      1 "name":"里马克河"
+      1 "name":"贝伦水上村"
+      1 "name":"皮萨克"
+      1 "name":"的的喀喀湖"
+      1 "name":"瓦卡奇纳绿洲"
+      1 "name":"瓦卡奇纳"
+      1 "name":"海狮礁"
+      1 "name":"河湾公社"
+      1 "name":"比亚湿地"
+      1 "name":"普诺湖村"
+      1 "name":"昌昌古城"
+      1 "name":"帕龙湖"
+      1 "name":"奥扬泰坦博"
+      1 "name":"圣特雷莎河"
+      1 "name":"圣洛伦索岛"
+      1 "name":"圣克里斯
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/i.py <<'E'
+from r import F
+F('peru/ui.js').r(
+("['G', '拉']","['G', '拉屎']"),
+("['K', '截图'], ['Esc', '停']];","['K', '截图'], ['车船上', 'WASD 开，空格手刹，F 下去'], ['搭的时候', '滚轮转，左键放下，B 算了'], ['Esc', '停']], TKEYS = [['左半边拖', '走、游、转向，拖远就跑'], ['右半边拖', '看'], ['飞', '跳；半空再按就飞，按住扇翅'], ['潜', '蹲；水里下潜，天上俯冲'], ['吸', '按住：吸起地上的、水里的'], ['吃', '吃一口'], ['啄', '啄；瞄准时把东西吐出去'], ['瞄', '点一下瞄，再点收回'], ['用', '用、喝、进门、上车下车'], ['理', '按住：理羽'], ['睡', '睡'], ['囊', '吃、丢、摆在一起试、搭东西'], ['记', '手记、地图'], ['视', '换视角'], ['停', '停']], TN = { F: '用', Q: '吸', Z: '睡', E: '吃', I: '囊' };"),
+("size: 1 } }; try","size: 1, q: 'auto' } }; const key = k => g.I?.touch ? TN[k] || k : 
+   →  src/peru/main.js | 24 ++++++++++++++++--------
+ 1 file changed, 16 insertions(+), 8 deletions(-)
+【跑】mkdir -p /c/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cd C:/Users/Yqh/Desktop/Opus/pelican-limit; S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/r.py <<'E'
+import sys
+sys.stdout.reconfigure(encoding='utf8')
+class F:
+    def __init__(s,f): s.f='C:/Users/Yqh/Desktop/Opus/pelican-limit/src/'+f
+    def r(s,*prs):
+        t=open(s.f,encoding='utf8',newline='').read(); bad=0
+        for a,b in prs:
+            n=t.count(a)
+            if n!=1: print('!!',s.f.split('/')[-1],n,a[:90]); bad=1; continue
+            t=t.replace(a,b)
+        if bad: print('有未匹配，已写入其余')
+        open(s.f,'w',encoding='utf8',newline='').write(t)
+E
+cat > $S/a.py <<'E'
+from 
+   →   function neckCurve(B, T0, Hh, T1, L) { // Hermite，二分切线模长使弧长恒定
+    let lo = .05, hi = 3.2; const f = m => { let s = 0; tmpC.copy(B); for (let i = 1; i <= 16; i++) { hermite(i / 16, m, tmpD); s += tmpD.distanceTo(tmpC); tmpC.copy(tmpD); } return s; };
+    hB.copy(B); hH.copy(Hh); hT0.copy(T0); hT1.copy(T1); for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; f(m) < L ? lo = m : hi = m; } return (lo + hi) / 2; }
+ 
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/b.py <<'E'
+from r import F
+F('peru/player.js').r(
+("p.landT += dt; p.airT += dt; if (p.hurtT > 0) p.hurtT -= dt; ","p.landT += dt; p.airT += dt; if (p.hurtT > 0) p.hurtT -= dt; if (p.flutT > 0) p.flutT -= dt; "),
+("a.speed = 1; } else a.spread = smooth(.35, 0, p.landT) * .6; } }","a.speed = 1; } else a.spread = smooth(.35, 0, p.landT) * .6; } if (p.flutT > 0 && (p.mode === 'foot' || p.mode === 'swim')) { const u = 1 - p.flutT / .95, k = Math.sin(Math.min(1, u * 1.25) * Math.PI); a.spread = Math.max(a.spread, .95 * k); a.flap = Math.max(a.flap, k); f.phase += dt * 17; a.flapPhase = f.phase; a.bank += .62 * k + .10 * 
+   → src/game/ai.js:53:  function crime(type, x, z, sev) { if (ai.noCops || ai.immune) return; if (ai.disguise > g.time) { if (sev < 1.5) return;
+src/game/combat.js:16:  c.gulpIn = (type, extra) => { if (c.items.length >= c.cap) { g.emit('hint', { t: '喉囊满了' }); return false; } 
+src/game/combat.js:21:  c.poop = () => { if (poopT > 0) return; if (c.ammo < 1) { g.emit('hint', { t: '没货了，吃条鱼（E）再来' }
+src/game/combat.js:22:  c.e
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/c.py <<'E'
+from r import F
+F('peru/survive.js').r(
+("cure: '某种叶子嚼碎了敷上' }, gut","cure: '某种叶子嚼碎了敷上。没有叶子就吃饱，躺着，别下脏水' }, gut"),
+("s.ail = (id, v, why) => { const a = s.ills[id]; if (a) { a.v = clamp(a.v + v, 0, 100); return; } s.ills[id] = { v: clamp(v, 0, 100), t: 0 }; g.emit('ill',","s.ail = (id, v, why, quiet) => { const a = s.ills[id]; if (a) { a.v = clamp(a.v + v, 0, 100); return; } s.ills[id] = { v: clamp(v, 0, 100), t: 0 }; if (quiet) { s.known['ill:' + id] ??= { d: g.day, h: +g.hour.toFixed(1) }; return; } g.emit('ill',"),
+("else s.water += 3; } else { s.salt = 0;","else s.water += 3; s.known['hint:sea'] = 1; } 
+   → 222.9s 沙漠 观察 死 thirst 5.1h hp0 {"thirst":1} {"吃":2} | 7/64/62/58/0
+238.6s 沙漠 观察 死 hunger 13.4h hp0 {"broom":6,"病gut":1,"病infect":1,"病heat":1,"hunger":1} {"吃":23,"喝stale":15,"鱼":15,"醒hungry":120,"醒dead":1} | 7/64/62/58/0.01 19/28/8/80/0.1
+242.6s 高原 笨 死 dog(hunger) 2.3h hp0 {"dog":56,"病infect":1} {} | 7/64/62/58/0
+246.0s 高原 笨 死 dog(hunger) 2.4h hp0 {"dog":62.8,"病infect":1} {} | 7/64/62/58/0
+255.7s 高原 盲吸 死 hunger 6.5h h
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/d.py <<'E'
+from r import F
+F('peru/survive.js').r(("s.seen[i] = b.charCodeAt(i >> 3) >> (i & 7) & 1; } s.nino","s.seen[i] = b.charCodeAt(i >> 3) >> (i & 7) & 1; } catch { } s.nino"))
+F('peru/people.js').r(
+("function snatch(b) { caught = { t: 0, b }; p.frozen = true;","function snatch(b) { g.survive?.wake?.('danger'); caught = { t: 0, b }; p.freeze('caught', true);"),
+("c.f = 1; let best = REFUGE[0], bd = 1e9; for (const q of REFUGE) { const d = hypot(q[0] - p.pos.x, q[1] - p.pos.z); if (d < bd) { bd = d; best = q; } } const lost","c.f = 1; const nth = g.stats.rescate || 0, best = [...REFUGE].sort((a, b) => hypot(a[
+   → src/peru/interiors.js:48:  function fill() { const
+src/peru/interiors.js:62:  g.on('pick', e => { con
+for (const o of mine) if (!o.gone) { o.born = -999; o.fall = false; o.gone = true; } mine = []; const L = left(); if (L.length) stash[R.b.id + '/' + R.f] = L.map(o => { const q = pack(o); o.born = -999; o.fall = false; o.
+246.0s 高原 笨 死 dog(hunger) 2.4h hp0 {"dog":62.8,"病infect":1} {} | 7/64/62/58/0
+255.7s 高原 盲吸 死 hun
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/e.py <<'E'
+from r import F
+F('peru/items.js').r(
+# 存取
+("loose: loose.filter(o => !o.fall).map(o => [o.t, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2), o.born])","loose: loose.filter(o => !o.thrown && !o.gone && !o.own && o.y < 5000 && o.y > -800 && o.born > -50).map(o => [o.t, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2), o.born, o.fall ? 1 : 0])"),
+("taken, loose:","taken, wash: it.wash, thin, loose:"),
+("it.bag = (d.bag || []).filter(b => ITEMS[b.t]); it.plans = d.plans || {}; it.tried = d.tried || {}; it.cal = d.cal ?? 6; Object.assign(taken, d.taken); for (const [t, x, y, z, b] of d.loose || []) { cons
+   → v[0][0], r.mv[0][1]); if (!sc.float && !seat && !r.own && !sc.fx && hits(X, Z, .22, sc.gy)) { let f = 0; for (let 
+se || 0; b.seatH = r.sh ?? .42; b.team = r.team; b.own = !!r.own; b.mvi = 0; b.gait = b.act0; b.sleepy = b.act0 ==
+(wrap(faceP(b) - b.yaw)), mine = b.sc === sc && (b.own || b.r?.crew); if (!(d < 4 || f > -.1 && d < 13)) continue;
+u/people.js:82:  g.on('pick', ({ q }) => { if (!q?.own) return; const sc = 
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/f.py <<'E'
+from r import F
+import re
+f='C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/items.js'
+t=open(f,encoding='utf8',newline='').read()
+a=t.index("  function fishing(dt) {"); b=t.index("  function got(t, n) {"); c=t.index("\n",b)
+new='''  // 捕鱼：水面上瞎吸几乎没有收获。鱼群在哪要靠看：水下的影子、跳出来的鱼、扎下去的鸟。一口下去喉囊灌满水，得松开嘴沥干再来；同一片水越吸越稀。
+  const thin = {}, thinAt = (x, z) => { const k = Math.round(x / 45) + ',' + Math.round(z / 45), t = thin[k]; return [k, t ? Math.max(0, t[0] - (day() - t[1]) * 1.6) : 0]; }; let drain = false, diveT = 0, diveV = 0, vain = 0, sloshT = 0; it.wash = -9; p.slosh = 0;
+  g.on('plunge', e => { diveT = 1.1; di
+   → 295.8s 雨林 盲吸 死 pirana(hunger) 2.2h hp0 {"bite":8,"pirana":45} {"喝jungle":2,"鱼":18,"吃":3} | 7/64/62/58/0
+303.4s 雨林 观察 死 pirana(hunger) 5.8h hp0 {"bite":28,"pirana":30,"病worm":1} {"喝jungle":3,"吃":8,"鱼":1} | 7/64/62/58/0
+304.7s 雨林 观察 死 pirana(hunger) 1h hp0 {"pirana":45,"bite":12,"病infect":1} {"喝jungle":2,"鱼":4,"吃":3} | 7/64/62/58/0
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/g.py <<'E'
+from r import F
+F('peru/items.js').r(("(shore && (all || TIDE[t]))","(shore && (all || TIDE[t] && k0 !== 'port'))"))
+F('peru/garage.js').r(
+("['¡Oe, bájate!', '¡Mi carro!', '¡Ese pájaro!', '¡Ladrón!']","['哎，下来，causa', '我的车', '那只鸟，它坐进去了', '抓贼，抓那只鸟']"),
+("hint = () => { const v = pick(); return v","hint = () => { if (pp.mode === 'veh') { const v = pp.veh; return v && rideT < 7 ? { k: 'F', t: v.def.boat ? '下船' : '下车' } : null; } const v = pick(); return v"),
+("  let hitT = 0; const noted = {};","  let hitT = 0, rideT = 0; const noted = {};"),
+("  function step(dt) { for (const v of list) {","  function step(
+   →  src/game/input.js     |  7 ++++---
+ src/peru/garage.js    | 13 +++++++------
+ src/peru/interiors.js |  9 +++++----
+ src/peru/items.js     | 35 ++++++++++++++++++++++-------------
+ src/peru/items_def.js |  8 +++++---
+ src/peru/people.js    |  4 ++--
+ src/peru/player.js    | 16 ++++++++++------
+ src/peru/survive.js   | 34 ++++++++++++++++++++--------------
+ src/peru/terrain.js   | 16 ++++++++++++----
+ src/peru/weather
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cd C:/Users/Yqh/Desktop/Opus/pelican-limit; git diff --stat src/peru/main.js; cat > $S/h.py <<'E'
+from r import F
+import re
+f='C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/main.js'
+t=open(f,encoding='utf8',newline='').read()
+a=t.index("  g.save = () => { if (!g.started)"); b=t.index("  // 传送：把目的地的格子同步建好再露面")
+new='''  // 存不进浏览器时文本留在 memo 里，界面据返回值说实话；读不懂的存档挪到 -bad 键，不直接丢
+  const VER = 2, num = Number.isFinite; let memo = null; g.saveOK = (() => { try { localStorage.setItem(SAVE + '-t', '1'); localStorage.removeItem(SAVE + '-t'); return true; } catch { return false; } })();
+  g.saveText = () => JSON.stringify({ v: VER, dead
+   →       1 "name":"黑水牛轭湖"
+      1 "name":"鸟粪岛"
+      1 "name":"马丘比丘"
+      1 "name":"里马克河"
+      1 "name":"贝伦水上村"
+      1 "name":"皮萨克"
+      1 "name":"的的喀喀湖"
+      1 "name":"瓦卡奇纳绿洲"
+      1 "name":"瓦卡奇纳"
+      1 "name":"海狮礁"
+      1 "name":"河湾公社"
+      1 "name":"比亚湿地"
+      1 "name":"普诺湖村"
+      1 "name":"昌昌古城"
+      1 "name":"帕龙湖"
+      1 "name":"奥扬泰坦博"
+      1 "name":"圣特雷莎河"
+      1 "name":"圣洛伦索岛"
+      1 "name":"圣克里斯
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/i.py <<'E'
+from r import F
+F('peru/ui.js').r(
+("['G', '拉']","['G', '拉屎']"),
+("['K', '截图'], ['Esc', '停']];","['K', '截图'], ['车船上', 'WASD 开，空格手刹，F 下去'], ['搭的时候', '滚轮转，左键放下，B 算了'], ['Esc', '停']], TKEYS = [['左半边拖', '走、游、转向，拖远就跑'], ['右半边拖', '看'], ['飞', '跳；半空再按就飞，按住扇翅'], ['潜', '蹲；水里下潜，天上俯冲'], ['吸', '按住：吸起地上的、水里的'], ['吃', '吃一口'], ['啄', '啄；瞄准时把东西吐出去'], ['瞄', '点一下瞄，再点收回'], ['用', '用、喝、进门、上车下车'], ['理', '按住：理羽'], ['睡', '睡'], ['囊', '吃、丢、摆在一起试、搭东西'], ['记', '手记、地图'], ['视', '换视角'], ['停', '停']], TN = { F: '用', Q: '吸', Z: '睡', E: '吃', I: '囊' };"),
+("size: 1 } }; try","size: 1, q: 'auto' } }; const key = k => g.I?.touch ? TN[k] || k : 
+   →  src/peru/main.js | 24 ++++++++++++++++--------
+ 1 file changed, 16 insertions(+), 8 deletions(-)
+【说】我接着做剩下的改动：画质读取、起飞失败的声音、鸥和海狮的反应。改前先看这几段现状。
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "quality\|get('q')" src/peru/main.js | cut -c1-420; echo ---; grep -n "robT\|thief" src/peru/fauna_ai.js | cut -c1-900; echo ---; grep -n "on('plunge'\|on('fish'\|on('splash'\|on('wake'" src/peru/sound*.js | cut -c1-400; echo ---; tail -3 shots/f3_base.txt; ls -t shots/g | head -5; grep -n "p.jaw\b.*slosh\|gulp" src/peru/player.js | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import json,sys
+sys.stdout.reconfigure(encoding='utf8')
+d=json.load(open('dev/review/findings.json',encoding='utf8'))
+def show(k,v,i): print(k,i,json.dumps(v,ensure_ascii=False)[:520]); print()
+it=d if isinstance(d,list) else None
+if it is None:
+    print(d.keys())
+    it=d.get('results') or d.get('reviews') or list(d.values())
+for s in it:
+    n=s.get('area') or s.get('name') or s.get('key') or s.get('title') if isinstance(s,dict) else '?'
+    L=(s.get('findings') or s.get('issues') or []) if isinstance(s,dict) else []
+    print('##',n,len(L))
+    if n and ('新手' in n or '代码' in n):
+        for i,f in enumerate(L,1): show(n,f,i)
+E
+   → 10:  const ext = renderer.getContext().getExtension('WEBGL_debug_renderer_info'), gpu = ext ? renderer.getContext().getParameter(ext.UNMASKED_RENDERER_WEBGL) : '', mobile = matchMedia('(pointer:coarse)').matches, quality = qs.has('q') ? +qs.get('q') : mobile || /SwiftShader|Basic Render/i.test(gpu) ? 0 : /Intel.*(HD|UHD|Iris)/i.test(gpu) ? 1 : 2;
+11:  const H = {}, g = { THREE, U, quality, gpu, renderer, time: 0, hou
+   → dict_keys(['新手实玩', '画面', '代码与存档', '性能与内存'])
+## None 13
+## None 16
+## None 16
+## None 14
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import json,sys
+sys.stdout.reconfigure(encoding='utf8')
+d=json.load(open('dev/review/findings.json',encoding='utf8'))
+print(list(d['新手实玩'][0].keys()) if isinstance(d['新手实玩'],list) else d['新手实玩'].keys())
+for k,ix in (('新手实玩',range(13)),('代码与存档',range(16)),('画面',[14]),('性能与内存',[10])):
+    L=d[k] if isinstance(d[k],list) else d[k].get('findings')
+    for i in ix: print(k,i+1,json.dumps(L[i],ensure_ascii=False)[:620]); print()
+E
+cat dev/g.sh | head -20; sed -n 1,60p dev/review/f3.mjs | cut -c1-220
+【跑】S=C:/Users/Yqh/AppData/Local/Temp/claude/s/118158758649/scratchpad; cat > $S/j.py <<'E'
+from r import F
+F('peru/main.js').r(
+("quality = qs.has('q') ? +qs.get('q') :","setQ = (() => { try { const q = JSON.parse(localStorage.getItem('huiwan-peru-opt'))?.q; return ['0', '1', '2'].includes(String(q)) ? +q : -1; } catch { return -1; } })() /* 设置里选的画质 */, quality = qs.has('q') ? +qs.get('q') : setQ >= 0 ? setQ :"),
+)
+F('peru/fauna_ai.js').r(
+("&& R() < .10 && act && g.time > (X.robT || 0)) { X.robT = g.time + 45;","&& R() < .06 + .05 * (nf = g.items.bag.reduce((n, q) => n + FOOD.has(q.t), 0)) && act && g.time > (X.robT || 0)) { X.robT = g.time + Math.max(14, 50 - nf * 6); /* 喉囊里鱼越多，越招鸥 */"),
+("  
+   → <persisted-output>
+Output too large (30.9KB). Full output saved to: C:\Users\Yqh\.claude\projects\C--Users-Yqh-Desktop-Opus\1aedc201-22f5-4822-aed2-200bceeb98ac\tool-results\b7zvpli29.txt
+
+Preview (first 2KB):
+dict_keys(['overall', 'good', 'findings', 'notChecked'])
+新手实玩 1 {"title": "几乎所有屏幕提示约 0.3 秒就消失：ui.hint 被当成“按键提示”反复调用，不停塞空行", "severity": "严重", "evidence": "实测：站在利马街上发一条提示，在屏幕上只存活 319 ms（设计为 3 秒）。当时 #msg 里是三个空的 
+   → (Bash completed with no output)
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python - <<'E'
+import json,sys
+sys.stdout.reconfigure(encoding='utf8')
+d=json.load(open('dev/review/findings.json',encoding='utf8'))
+for k,ix in (('新手实玩',range(13)),('代码与存档',range(16)),('画面',[14]),('性能与内存',[10])):
+    for i in ix: f=d[k]['findings'][i]; print(k,i+1,f['title'],'| 改法:',f['fix'][:260]); print()
+E
+cat dev/g.sh | head -20|cut -c1-600; cut -c1-260 dev/review/f3.mjs
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat dev/review/f3botrun.mjs; ls dev/review dev/f3base; (WD=60 true)
+   → 新手实玩 1 几乎所有屏幕提示约 0.3 秒就消失：ui.hint 被当成“按键提示”反复调用，不停塞空行 | 改法: src/peru/ui.js 删掉 `ui.hint = ui.toast`（调用处改用 ui.toast）；src/peru/main.js 的 g.modHint 跳过 ui，并只接受带 k 和 t 的返回值。
+
+新手实玩 2 停在水上的小船开不走：F 永远先变成“喝水/喝海水” | 改法: src/peru/items.js 的 use() 和 hint()：喝水前先问 g.garage 近旁有没有能开的船，有就让出 F；或在 main.js 里统一按“船车 > 人 > 门 > 喝水”排优先级，提示和动作共用同一个排序。
+
+新手实玩 3 死一次反而更强，而且时间倒流 | 改法: src/peru/survive.js reborn：时间推进到下一个清晨（当时已过 6 点就 g.day++ 并 em
+   → import fs from 'node:fs'; const P = { 出生岛: [-4046, -727], 利马: [-1950, -520], 沙漠: [-1200, 1900], 高原: [1130, 2060], 雨林: [4000, -420] };
+export default async ({ open, log }) => { const p = await open(); await p.go('peru.html?test&q=0'); await p.ev(fs.readFileSync('dev/review/f3bot.js', 'utf8')); const K = (process.env.K || '笨,盲吸,观察').split(','), A = (process.env.A || Object.keys(P).join()).split(','), D = +(process.env.
+【说】语法都过了，进真实页面跑开局流程。
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 8,11p dev/review/f3.mjs | cut -c260-1500; cat > dev/review/f3a.mjs <<'E'
+export default async ({ open, log }) => { const p = await open(); await p.go('peru.html'); await p.shot('a-title'); await p.btn('睁开眼'); await p.waitForTimeout(1500);
+  log(await p.ev(`const s=G.survive;return {ills:s.ills,notes:s.notes.map(n=>n.t),err:G.err&&G.err.stack,hints:G.modHints(),hint:G.modHint(),saveOK:G.saveOK,q:G.quality,loose:G.items.pickables(G.player.pos.x,G.player.pos.z,60).filter(o=>o.loose).map(o=>[o.t,Math.round(Math.hypot(o.x-G.player.pos.x,o.z-G.player.pos.z))])}`));
+  await p.waitForTimeout(8500); await p.shot('a-note'); log(await p.ev(`return {nt:
+   → 24.5s {"ills":{"wing":{"v":77.93502209999988,"t":1.666100000000003},"cut":{"v":29.733424000000007,"t":1.666100000000003}},"notes":[],"hints":[],"hint":null,"saveOK":true,"q":2,"loose":[["anchoveta",27],["anchoveta",55],["kelp",58],["anchoveta",59]]}
+33.3s {"nt":"一群鹈鹕。认得，又不认得。风把我拍在石头上。左翅抬不起来。鱼不见了，水是暖的。","notes":["一群鹈鹕。认得，又不认得。","风把我拍在石头上。左翅抬不起来。鱼不见了，水是暖的。"]}
+37.4s 提示存活 {"ms":4031,"n":0}
+39.9s {"fl":-0.0055555555555542
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; ls shots/g/f3-a*; python dev/sheet.py shots/g/f3a.jpg 2 shots/g/f3-a-title.png shots/g/f3-a-note.png shots/g/f3-a-hint.png shots/g/f3-a-flut.png; cat dev/sheet.py | head -12
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/f3a.jpg
+   → shots/g/f3-a-flut.png
+shots/g/f3-a-hint.png
+shots/g/f3-a-note.png
+shots/g/f3-a-title.png
+import sys,glob
+from PIL import Image
+o,c,*fs=sys.argv[1:]; c=int(c); fs=[f for p in fs for f in sorted(glob.glob(p))]; r=-(-len(fs)//c); w=1920//c; h=w*9//16
+W=Image.new('RGB',(w*c,h*r))
+for i,f in enumerate(fs): W.paste(Image.open(f).convert('RGB').resize((w,h),Image.LANCZOS),((i%c)*w,(i//c)*h))
+W.save(o)
+   → [图]
+【说】起飞失败的动作方向反了：现在垮下去的是右翅，而手记说的是左翅跟不上。先翻过来，再写 F 优先级、重生、抓捕、睡觉这几条的复验。
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -i 's/a.bank += .62 \* k + .10 \* Math.sin(u \* 31) \* k;/a.bank -= .62 * k + .10 * Math.sin(u * 31) * k;/' src/peru/player.js; grep -c "a.bank -= .62" src/peru/player.js
+cat > dev/review/f3b.mjs <<'E'
+export default async ({ open, log }) => { const p = await open(); await p.go('peru.html?q=1'); await p.btn('睁开眼'); await p.waitForTimeout(1500); const T = async (n, s) => log(n, await p.ev(s).catch(e => 'ERR ' + e.message.slice(0, 300)));
+  await p.ev(`window.RUN=(s,d=1/30)=>{for(let t=0;t<s;t+=d)G.frame?G.frame(d):0};`);
+  await T('flut', `const P=G.player;P.flutT=0;return typeof G.frame`);
+  // F 优先级：三种小船
+  for (const n of ['caballito', 'totora
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -n "return { props, h32" src/peru/garage.js | cut -c1-900; grep -o "function spawn(.\{300\}" src/peru/garage.js; grep -n "RUN\|G.run =\|g.run =" src/peru/main.js | cut -c1-300; grep -o "function stepCaught.\{900\}" src/peru/people.js; grep -o "bestNest = .\{300\}" src/peru/items.js; grep -o "it.hitBuild = .\{300\}\|hitBuild(.\{200\}" src/peru/items.js | head -3
+   → 1
+24.3s flut function
+24.3s 船 caballito {"n":0}
+24.3s 船 totora {"n":0}
+24.3s 船 canoa {"n":0}
+24.4s 海狮等 ["props","h32","board","fleet","defs","specs","spawn","remove","update","step","post","use","hint","flush","near","pick","take","slotsOf","edgesNear","standY","sail","inland","drop","boxes","live","noted","NOTE","ride","save","load","show"]
+export default async ({ open, log }) => {
+  const p = await open(); await p.
+   → 69:  return { props, h32, board() { const a = aboard; aboard = null; if (!a || a[0].gone || a[0].hp <= 0) return false; const [v, seat] = a; if (v.def.boat && inland(v)) v.glide = true; pp.enter(v, seat); pp.pos.set(v.x, v.y, v.z); pp.yaw = v.yaw; return true; }, fleet, defs, specs, spawn, remove, update, step, post, use, hint, flush, near, pick, take, slotsOf, edgesNear, standY, sail, inland, drop, boxes, live, note
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -on "bestNest.\{160\}\|hitBuild.\{160\}" src/peru/items.js | head; grep -o "caballito.\{120\}" dev/review/e6.mjs | head -4
+cat > dev/review/f3b.mjs <<'E'
+export default async ({ open, log }) => { const p = await open(); await p.go('peru.html?q=1'); await p.btn('睁开眼'); await p.waitForTimeout(1200); const T = async (n, s) => log(n, await p.ev(s).catch(e => 'ERR ' + e.message.slice(0, 400)));
+  await p.ev(`G.player.god=true;window.KEYF=async()=>{};`);
+  await T('船型', `return Object.keys(G.garage.defs).filter(k=>G.garage.defs[k].boat)`);
+  // 小船：造在真水面旁，人泡在水里
+  for (const [n, x, z] of [['caballito', -4046, -640], ['totora', 0, 0], ['canoa', 0, 0]])
+   → caballito',P.pos.x+1,P.pos.y,P.pos.z,1,{});if(!v)return Object.keys(G.garage.defs);v.mine=v.keep=true;P.enter(v,0);G.run(2);G.emi
+25.4s 船型 ["chalana","bote","bolichera","caballito","totora","canoa","peque","lancha"]
+25.6s 放船 caballito {"mode":"swim","deep":3.6,"hints":[{"k":"F","t":"坐进caballito 苇舟"}],"v":true,"d":1.7}
+25.6s [console] ui.update ReferenceError: Cannot access 'key' before initialization
+    at http://12
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -on "bestNest.\{0,140\}" -r src/peru | head; grep -on ".\{30\}hitBuild.\{0,160\}" -r src/peru | head; grep -on "function place(.\{0,300\}\|it.confirm = .\{0,500\}" src/peru/items.js; sed -i 's/const key = k => g.I?.touch/const kn = k => g.I?.touch/; s/T(c.k, key(h\[i\].k))/T(c.k, kn(h[i].k))/' src/peru/ui.js; grep -c "kn(h\[i\]" src/peru/ui.js; grep -rn "uNight" src/peru/*.js | cut -c1-120 | head -5
+   → src/peru/items.js:39:bestNest = from => it.builds.filter(b => b.plan.nest).sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z)
+src/peru/survive.js:45:bestNest?.(p.pos), B = BORN[nest ? clamp(nest.plan.nest, 1, 3) : 0]; p.dead = false; p.hp = B[0]; s.food = B[1]; s.water = B[2]; s.temp = 0; s.feath
+src/peru/fauna_ai.js:37:h) q.fish.pop(); else g.items.hitBuild?.(q, 22, '狐狸刨的'
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -on "it\.\(try\|mix\|combine\|startBuild\|build\|cycle\|stopBuild\)[A-Za-z]* = .\{0,220\}" src/peru/items.js; grep -on "p.die = .\{0,120\}\|p.enter = .\{0,200\}" src/peru/player.js; grep -on "api\.\(enter\|go\|near\|doorPos\|list\)[A-Za-z]* = .\{0,200\}" src/peru/interiors.js; grep -on "const api = .\{0,400\}" src/peru/interiors.js; grep -n "interiors" dev/review/e*.mjs | cut -c1-600 | head -5
+   → 35:it.startBuild = id => { it.stopBuild(); const m = new THREE.Mesh(bg(id), gm.clone()); m.renderOrder = 5; grp.add(m); it.ghost = { id, m, rot: p.yaw, ok: false, why: '' }; g.emit('ghost', { id }); }; it.stopBuild = () => { if (it.ghost) 
+20:p.enter = (v, seat = 0) => { p.veh = v; p.seat = seat; p.mode = 'veh'; v.isPlayer = seat === 0; if (seat === 0) { v.driver = p; v.ai = null; v.knock = 0; } v.asleep = false; v.p
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; grep -on "craft\|tried\[.\{0,120\}" src/peru/items.js | head -4; grep -on "g.on('arrest\|snatch(.\{0,60\}" src/peru/people.js | head -5; grep -on "seen.rescate.\{0,60\}\|get caught.\{0,40\}\|return { [a-z, ]*wanted.\{0,200\}\|catchNow.\{0,60\}" src/peru/people.js | head
+cat > dev/review/f3c.mjs <<'E'
+const SN = `(()=>{const s=G.survive,I=G.items,P=G.player;return {day:G.day,h:+G.hour.toFixed(2),money:G.money,hp:+P.hp.toFixed(1),pos:P.pos.toArray().map(n=>+n.toFixed(1)),mode:P.mode,veh:P.veh&&P.veh.type,seat:P.seat,yaw:+P.yaw.toFixed(2),bag:JSON.stringify(I.bag),builds:JSON.stringify(I.save().builds),loose:JSON.stringify(I.save().loose),food:+s.food
+   → 26:craft
+26:tried[key] = 1; g.emit('craft', { list, rec }); if (!rec) return { ok: false, t: ['摆了半天，不成样子', '不搭', '�
+137:snatch(b); } if (b.sw >= 1) { b.sw = 0; b.swing = 0; b.cd = 1.1; } 
+140:snatch(b) { g.survive?.wake?.('danger'); caught = { t: 0, b }; p.fr
+141:seen.rescate = 0; noteK('rescate' + (g.stats.rescate || 0), (g.stats.res
+25.2s 布置 {"ok":true,"why":"","b":["nest1"],"picked":[["stone",true],["guano",true],
+【说】存档往返全部一致。下面验坏存档、存储不可用、抓捕中按 Z、睡着挨打、拖动不啄、触屏和截图。
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/review/f3d.mjs <<'E'
+const NOLOCK = `Element.prototype.requestPointerLock=function(){return Promise.reject(new Error('no'))};`;
+const NOSTORE = `Object.defineProperty(window,'localStorage',{configurable:true,get(){throw new DOMException('denied','SecurityError')}});`;
+export default async ({ open, log }) => { let p = await open({ init: NOLOCK }); const T = async (n, s) => { const r = await p.ev(s).catch(e => 'ERR ' + e.message.slice(0, 400)); log(n, r); return r; }; const reload = async () => { await p.goto(p.url()); await p.waitForFunction('window.__ready===true', null, { timeout: 100000 }); await p.waitForTimeout(400); };
+  await p.go('
+   →     for (let i = list.length - 1; i >= 0; i--) { const b = list[i]; if (b) live(b, dt); } stepShots(dt); };
+  const cheek = { lima: .1, mar: .35, valle: .3, cusco: .8, alti: 1, selva: .12 }, dust = { lima: [.42, .38, .33], mar: [.50, .45, .37], valle: [.52, .42, .28], cusco: [.40, .26, .17], alti: [.44, .37, .26], selva: [.38, .22, .12] };
+  api.update = (dt, cam) => { if (g.paused) dt = 0; PU.uCheek.value = damp(PU.
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -i 's/if (!num(x + y + z) || y > 5000) continue;/if (![x, y, z].every(num) || y > 5000) continue;/; s/PLANS\[b?.id\] \&\& num(b.x + b.y + b.z)/PLANS[b?.id] \&\& [b.x, b.y, b.z].every(num)/' src/peru/items.js; grep -c "\[x, y, z\].every(num)" src/peru/items.js; grep -c "b.z\].every(num)" src/peru/items.js; grep -on ".\{120\}snap.\{0,120\}" src/peru/main.js src/peru/ui.js | cut -c1-330 | head; grep -on "KeyK.\{0,60\}\|snapP.\{0,60\}" src/game/input.js; sed -n 137p src/peru/people.js | grep -o ".\{700\}snatch(b)"; cat src/peru/people_dbg.js | cut -c1-500 | head -20; grep -on "cops.push.\{0,200\}\|spawnCop.\{0,200\}" src/peru/people.js | head -4
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; python dev/sheet.py shots/g/f3d.jpg 2 shots/g/f3-d-set.png shots/g/f3-d-bad.png shots/g/f3-d-nostore.png shots/g/f3-d-pause.png; python dev/sheet.py shots/g/f3c.jpg 2 shots/g/f3-c-boat.png shots/g/f3-b-boat.png shots/g/f3-b-dead.png
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/f3d.jpg
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/f3c.jpg
+   → 1
+1
+src/peru/main.js:4:port { createCam } from '../game/cam.js'; import { createInput } from '../game/input.js'; import { createSnap } from './snap.js';
+src/peru/main.js:18:st = g.post = createPost(renderer, camera), weather = g.weather = createWeather(g), under = g.under = createUnder(g); g.snap = null;
+src/peru/main.js:39: k of modN) if (!wait || !SLOW.includes(k)) safe(k, 'flush', x, z); if (wait) { hold = { x, z,
+   → (Bash completed with no output)
+   → [图]
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; sed -n 130,140p src/peru/people.js | cut -c1-1300; grep -on "createSnap(g).\{0,80\}" src/peru/main.js; grep -n "snatch\|arrest\|rescate" dev/review/*.js dev/review/e*.mjs | cut -c1-500 | head -6
+   →     if (b.dist < 16 && !b.conv && !b.sleepy) { b.nT -= dt; if (b.nT < 0) { b.nT = 7 + R() * 14; if (r.say === 'call') { if (R() < .7) say(b, sc.solemn ? 'fest' : 'call'); } else if (r.say === 'chat') { const o = sc.men.find(o => o !== b && !o.conv && !o.sleepy && o.r?.say && hypot(o.x - b.x, o.z - b.z) < 2.6 && o.st === 'post'); if (o && sayT <= 0) chat(b, o); } else if (r.say === 'kid' || r.say === 'tour' || r.say =
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/review/f3e.mjs <<'E'
+export default async ({ open, log }) => { const p = await open(); const T = async (n, s) => { const r = await p.ev(s).catch(e => 'ERR ' + e.message.slice(0, 400)); log(n, r); return r; };
+  await p.go('peru.html?q=0'); await p.btn('睁开眼'); await p.waitForTimeout(1000);
+  await p.keyboard.press('KeyK'); await p.waitForTimeout(700); await T('snap', `return [!!G.snap,G.paused,G.started,G.snap&&G.snap.list.map(q=>[G.snap.line(q),q.img.length]),[...document.querySelectorAll('#msg p')].map(e=>e.textContent)]`);
+  await p.keyboard.press('KeyJ'); await p.waitForTimeout(400); log(await p.btn('拍过的')); await p.waitForTimeout(400)
+   → 24.5s snap [true,false,true,[["圣洛伦索岛　第 1 天 06:13　晴　坐标 -4046, -727",4807]],["截图存下了：圣洛伦索岛"]]
+25.0s 1
+25.6s 颠倒 [false,true,false]
+28.0s 被抓 [{"等了":12,"过了天":2,"h":7.2,"hp":49,"ills":{"wing":36,"cut":17,"worm":50,"infect":40},"f":45,"w":50,"fr":false,"抓捕中睡着":0,"at":[-2596,32],"b":"desert"},{"等了":10,"过了天":3,"h":7.2,"hp":49,"ills":{"wing":52,"cut":32,"worm":50,"infect":40},"f":45,"w":49,"fr":false,"抓捕中睡着":0,"at":[-2286,-2137
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/review/f3e2.mjs <<'E'
+export default async ({ open, log }) => { const p = await open(); const T = async (n, s) => { const r = await p.ev(s).catch(e => 'ERR ' + e.message.slice(0, 400)); log(n, r); return r; }; const W = async n => { await p.keyboard.down('KeyW'); await p.waitForTimeout(1200); const m = await p.ev('return [G.I.y,G.I.fwd,G.I.enabled,G.player.mode,+G.player.speed.toFixed(2),G.player.frozen,G.paused,G.ui.stack.length,G.fade,G.hold]'); await p.keyboard.up('KeyW'); log(n, m, await p.ev('return G.player.pos.toArray().map(n=>+n.toFixed(1))')); };
+  await p.go('peru.html?q=0'); await p.btn('睁开眼'); await p.waitForTimeout(1000); awa
+   → 17.5s [console] TypeError: Cannot read properties of undefined (reading 'r')
+    at sky_ (http://127.0.0.1:5178/src/peru/softshadow.js:28:32)
+    at t (http://127.0.0.1:5178/src/peru/softshadow.js:28:166)
+    at Object.update (http://127.0.0.1:5178/src/peru/softshadow.js:28:259)
+    at frame (http://127.0.0.1:5178/src/peru/main.js:68:10)
+    at boot (http://127.0.0.1:5178/src/peru/main.js:77:3)
+100.6s 超时退出
+【说】别人的 `softshadow.js` 正改到一半，等一会儿再试。
+【跑】sleep 45; cd C:/Users/Yqh/Desktop/Opus/pelican-limit; WD=100 timeout 110 node dev/review/f3.mjs dev/review/f3e2.mjs 2>&1 | cut -c1-600
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/f3-e-snap.png
+   → 17.0s [console] THREE.WebGLProgram: Shader Error 0 - VALIDATE_STATUS false
+
+Material Name: 
+Material Type: ShaderMaterial
+
+Program Info Log: Fragment shader is not compiled.
+WARNING: 0:71: '[]' : Performance: dynamic indexing of vectors and matrices is emulated and can be slow.
+WARNING: 0:71: '[]' : Performance: dynamic indexing of vectors and matrices is emulated and can be slow.
+WARNING: 0:71: '[]' : Performance: d
+   → [图]
+【跑】cd C:/Users/Yqh/Desktop/Opus/pelican-limit; cat > dev/review/f3g.mjs <<'E'
+export default async ({ open, log, BASE }) => { const t = BASE ? 'gb' : 'g'; const p = await open(); await p.go((BASE || '') + 'peru.html?q=2'); await p.btn('睁开眼'); await p.waitForTimeout(1200); await p.ev('G.player.god=true');
+  if (!BASE) { await p.ev('G.cam.yaw+=2.6'); await p.keyboard.press('Space'); await p.waitForTimeout(120); await p.keyboard.down('Space'); await p.waitForTimeout(330); await p.shot(t + '-flut'); await p.keyboard.up('Space'); }
+  await p.keyboard.down('KeyW'); for (const f of [30, 60, 144]) { const r = await p.ev(`const P=G.player;let X,Z;for(let a=0;a<400;a++){X=-4046+Math.cos(a*.7)*(60+a);Z=-7
+【跑】C:/Users/Yqh/Desktop/Opus/pelican-limit/shots/g/f3g.jpg
+   → 21.8s 30 ["swim",2.3,2.5]
+23.8s 60 ["swim",2.3,2.6]
+28.2s 144 ["swim",2.3,2.5]
+1.1s ERR page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at http://127.0.0.1:5178/dev/f3base/dev/f3base/peru.html?q=2
+   → [图]
+【说】You've hit your 5-hour limit · resets 10:50am (Asia/Shanghai)
