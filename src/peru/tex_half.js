@@ -1,0 +1,2 @@
+// 法线数组只用反照率一半的边长（显存省四分之三）：从全尺寸高度图按 2×2 求平均高度与中心差分，不是隔点抽样，近看凹凸才不发毛。
+export const halfN = FN => { const s = FN.replace(/vec2 a = .*? vec3 n = normalize\(vec3\(-vec2\(x - a\.r, y - a\.r\)/, 'vec2 e = vec2(.5, -.5) * uPx, p = texture2D(tH, fract(vUv + e.yy)).rg, q = texture2D(tH, fract(vUv + e.xy)).rg, r = texture2D(tH, fract(vUv + e.yx)).rg, s = texture2D(tH, fract(vUv + e.xx)).rg, a = (p + q + r + s) * .25; vec3 n = normalize(vec3(-vec2(q.r + s.r - p.r - r.r, r.r + s.r - p.r - q.r) * .5'); if (s === FN) throw new Error('halfN'); return s; };

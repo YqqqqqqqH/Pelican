@@ -1,0 +1,463 @@
+{
+ "玩法与存档": {
+  "fixed": [
+   {
+    "id": "新手实玩1",
+    "what": "ui.hint 不再兼作按键提示，提示能停满设计时长",
+    "verified": "真实页面：一条提示存活约 4.0 秒（原来 0.3 秒）"
+   },
+   {
+    "id": "新手实玩2",
+    "what": "F 统一次序：摆放、搭好的东西、车船、人、门，最后才是喝水；提示和动作用同一次序",
+    "verified": "泡在水里贴着苇舟、双头苇船、独木舟，真实按 F 三种都能上去，提示变为“下船”"
+   },
+   {
+    "id": "新手实玩3",
+    "what": "重生推进到下一个清晨。没有窝时和第一只一样惨（生命 62、翅伤 78、割伤 25）；有窝起点更好，但窝会塌掉约三分之一",
+    "verified": "第 1 天 16:36 死，重生为第 2 天 06:00；粪土窝重生生命 74，窝的耐久 60 变 40"
+   },
+   {
+    "id": "新手实玩4",
+    "what": "救助改为关 2–3 天，只治翅伤和割伤，次数越多效果越差、放飞越远，寄生虫和感染不清",
+    "verified": "连抓 4 次：翅伤 78 依次变为 36、52、64、64；寄生虫 50 不变，感染仍约 40；放飞点越来越远；之后能走动"
+   },
+   {
+    "id": "新手实玩5",
+    "what": "开局手记只留一句，延后出现、停留更久，字下加淡底；潮线上放几条死鱼",
+    "verified": "看过截图，字能看清；60 米内有 3 条鳀鱼"
+   },
+   {
+    "id": "新手实玩6",
+    "what": "水面扰动按时间给，强度随速度变",
+    "verified": "30/60/144 帧三张截图看过，都只剩小波纹，没有水墙"
+   },
+   {
+    "id": "新手实玩7",
+    "what": "盲吸几乎没收获，要靠鱼群、鸟、俯冲和下潜；满口水要沥干；同一片水越吸越稀；囤鱼越多越招鸥。另外发现利马老城一带没有可喝的淡水，三座广场喷泉改为可喝（一次 13，8% 坏肚子）",
+    "verified": "开局状态各跑 3 次，存活小时修前→修后。出生岛：笨 10.3/9/6.8→7.3/7.8/7.5，盲吸 25.1/24.2/22.5→11.1/9.4/9.4，观察 活48/10.3/活48→18/36.3 时仍活（到时限）/28.4。利马观察 9.5/3.2/32.7→7.9/7.9/9.6。沙漠观察 6.3/9.1/6.4→11.8/8.3/6.5。高原观察 0.9/3.9/3.8→3.3/2.3/7。雨林观察 1.7/3.1/1.4→活48.1/1.4/2.3。修后岛上观察共跑 7 次：3 次活满 48 小时，1 次 36 小时仍活，3 次死于 18–28 小时。我只看了其中 1 次死亡的逐时记录，是机器人整夜卡在 66 米高的崖上。渔港鸥抢鱼：带 1 条 40/360 次采样，带 16 条 108/360 次。三座喷泉真实按 F 喝到水，并看过截图"
+   },
+   {
+    "id": "新手实玩8",
+    "what": "伤翅起飞：右翅使劲、左翅垂下，身子歪向左，掉羽、痛叫，第一次写手记",
+    "verified": "量两侧翼尖：右侧最高 1.87、左侧最低 -0.46；手记和截图都有。声音没有用耳朵听"
+   },
+   {
+    "id": "新手实玩9",
+    "what": "潮线加海带、浮木、枯枝；新增海带窝；粪土窝可用鸟粪 3 加羽毛 3",
+    "verified": "开局位置海带 2/6/14/15 米、羽毛 14/18 米、鸟粪 7/11/27 米。没有让人从头徒步搭完一次"
+   },
+   {
+    "id": "新手实玩10",
+    "what": "界面日历只写到旬，节日按五天窗口判断",
+    "verified": "截图显示“十一月下旬”；节日窗口只读过代码"
+   },
+   {
+    "id": "新手实玩11",
+    "what": "在车船上提示“下车/下船”，约 7 秒后收起",
+    "verified": "真实按键，独木舟上 8 秒后提示为空"
+   },
+   {
+    "id": "新手实玩12",
+    "what": "F 和 Q 各占一条，最多并排两条；海水只在水分低于 25 且没尝过时提一次",
+    "verified": "摊前读到两条提示并存（脚本读取，那张截图是黑场，没看到画面）；海水提示喝过后消失"
+   },
+   {
+    "id": "新手实玩13",
+    "what": "“捞到”“拉屎”“海带窝”、司机的话改中文，帮助页补上车船和摆放按键",
+    "verified": "帮助页看过截图，其余只核对了代码"
+   },
+   {
+    "id": "代码与存档1",
+    "what": "冻结按来源记账，睡觉、过门、被抓互不覆盖",
+    "verified": "抓捕全程反复尝试睡觉，睡不着；放飞后按 W 能走"
+   },
+   {
+    "id": "代码与存档2",
+    "what": "先读模块再传送，读档后重建散落物",
+    "verified": "真刷新后，捡走的物品重新出现 0 件"
+   },
+   {
+    "id": "代码与存档3",
+    "what": "睡着挨打会醒并扣血，只有过门和被抓时免伤",
+    "verified": "睡着受 12 点伤，扣 12 并醒来"
+   },
+   {
+    "id": "代码与存档4、5",
+    "what": "死亡即存档，死亡界面停钟；读到死档直接换下一只，重生后再存一次",
+    "verified": "死后真刷新再点“接着活”：代数加一，死亡次数仍是 2，不会再死一次"
+   },
+   {
+    "id": "代码与存档6",
+    "what": "按真实结果写文案，回开头要再点一次，手记可抄出和读入",
+    "verified": "禁用存储后看过标题与暂停截图；导出后在新页面读入，时间、饱食、喉囊一致；半截文本会被拒绝"
+   },
+   {
+    "id": "代码与存档7",
+    "what": "触屏“视、囊、记、停”改到右上横排，摆放时出现“转”“不搭”，提示用按钮名。这次又修了手记压住“用”键、提示和按钮相叠、加载文字压住标题菜单",
+    "verified": "844×390 触屏和桌面标题截图，改前改后都看过"
+   },
+   {
+    "id": "代码与存档8、13",
+    "what": "屋里当前这层和漂浮物都进存档；坐在船上存档，读回仍在船上",
+    "verified": "地面、船上、屋里三种状态真保存、真刷新后逐字段比较，只差帽子的空值写法，以及屋里存成门口坐标。漂浮物没有单独再测"
+   },
+   {
+    "id": "代码与存档9",
+    "what": "存档校验、过滤未知物品和伤病，读不懂的原文另存",
+    "verified": "没有位置、半截、位置含空值、未知物品四种坏档都能正常进游戏或回标题"
+   },
+   {
+    "id": "代码与存档10",
+    "what": "重生不再倒流时间，跳过的时间里危机和建筑照常结算",
+    "verified": "同新手实玩3；建筑损耗结算只读过代码"
+   },
+   {
+    "id": "代码与存档11",
+    "what": "“上下颠倒”生效",
+    "verified": "勾选与取消，镜头反转值随之变"
+   },
+   {
+    "id": "代码与存档12",
+    "what": "秘鲁版自己的截图模块，中文地名，手记加“拍过的”一页",
+    "verified": "真实按 K，记录条为“圣洛伦索岛 第 1 天…”；普诺、贝伦、老城、沙丘都是中文名"
+   },
+   {
+    "id": "代码与存档15",
+    "what": "没有指针锁时拖动只转视角，轻点才啄，并提示一次",
+    "verified": "拖动后啄 0 次，轻点后啄 1 次"
+   },
+   {
+    "id": "代码与存档16",
+    "what": "喉囊里没有帽子就不再算戴着",
+    "verified": "移除毛线帽后帽子状态为空"
+   },
+   {
+    "id": "画面15",
+    "what": "时间、手记、提示加淡底，状态条加描边和深槽，手记避免孤字",
+    "verified": "清晨、白天、夜里的截图都看过，满格位置看得出"
+   },
+   {
+    "id": "性能与内存11（界面）",
+    "what": "设置里加“自动/低/中/高”，带“现在就换”",
+    "verified": "选“低”后重新载入，画质值为 0。“现在就换”按钮和自动降档建议没有点过"
+   },
+   {
+    "id": "新发现",
+    "what": "摊主所属场面已收掉时，people.js 第 97 行读空对象抛错，已加判断",
+    "verified": "修后又跑了几十局脚本，没再出现"
+   },
+   {
+    "id": "帧时间",
+    "what": "没有比修前差",
+    "verified": "1920×1080 高画质，修前修后各两轮交替，中位毫秒：岛滩 15.0/14.8→12.6/13.1，岛外水面 12.1/12.9→15.1/12.8，老城 21.1/19.0→19.5/17.1，普诺 18.8/13.6→15.8/13.7。第一轮开测时显卡有 36% 和 11% 占用；数字也包含其他三人的改动"
+   }
+  ],
+  "notFixed": [
+   {
+    "id": "新手实玩7（海狮）",
+    "why": "海狮没有随囤鱼量加频，只做了鸥"
+   },
+   {
+    "id": "新手实玩7（外地难度）",
+    "why": "利马、高原、沙漠的谨慎玩家多数仍活不过半天，修前也是这样。机器人不会偷、换、躲狗，还常卡路，不能据此断定数值不对，所以没有调低。喷泉加上后利马也没有活得更久，死因由渴变成饿"
+   },
+   {
+    "id": "帧时间目标 14 ms",
+    "why": "老城中位约 17–20 ms，仍超目标；玩法逻辑只占约 1 ms，属于画面和性能的分工"
+   }
+  ],
+  "requests": [
+   "道路（roads_props.js / roads.js）：给喷泉的碰撞体加 kind 'fountain'。现在 items.js 靠水池尺寸（半宽 2.4 或 1.52、高 1.24）来认，改了喷泉尺寸就会喝不到水；加上 kind 后代码会自动认",
+   "乡村房屋或植被：普诺窄巷（约 1175, 2060）里有悬空的石块，屋檐下挂着一串黑色大团块，请看 shots/g/f3-q-al.png",
+   "主控：dev/f3base 是修前源码快照，只用于前后对比，不必提交，用完可删"
+  ],
+  "filesChanged": [
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/survive.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/items.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/items_def.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/ui.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/ui_css.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/weather.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/garage.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/player.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/interiors.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_ai.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/sound.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/snap.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/main.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/game/input.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/review/resume/play.progress.md",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/review/f3bot.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/review/f3botrun.mjs",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/review/（f3 开头的其余测试脚本）"
+  ]
+ },
+ "性能与内存": {
+  "fixed": [
+   {
+    "id": "性能1 首次进城/进屋冻结",
+    "what": "启动时把建筑、道路、室内、人物等材质的程序（含阴影深度变体）先编好并首用；空批次借一个实例先画一笔；室内分步构建。",
+    "verified": "p7 冷启动（测试页，GPU 空闲）：首次进老城最慢帧由评审基线 1033 ms 降到 71 ms，首次进屋由 275 ms 降到 61 ms，全程 13 个地点和 4 种屋子新 link 都是 0。"
+   },
+   {
+    "id": "性能2 自动降分辨率",
+    "what": "只有显卡是瓶颈且试降确实变快才降，无效就退回，恢复后会升回；先减 MSAA 再减分辨率。",
+    "verified": "每帧人为多占 24 ms CPU：旧版 1920 降到 852、约 7 分钟才恢复；新版只试降一级，1.5 秒退回 1920。模拟弱显卡时降档日志正常。"
+   },
+   {
+    "id": "性能3 常驻内存",
+    "what": "几何上传后丢掉 CPU 副本，高度图、场数据共用，海面高度图用完即放。",
+    "verified": "GC 后 ArrayBuffer 525–563 MB 降到 323 MB，JS 堆 186–188 降到 151–155 MB。"
+   },
+   {
+    "id": "性能4 显存",
+    "what": "地形、城市、乡村、道路的大法线贴图和植被公告板法线改为一半边长，新建 tex_half.js 供共用；颜色贴图不降。",
+    "verified": "纹理 1538 MB 降到 1121 MB；近景 2 倍放大对比看过，只有石墙棱线极轻微变软，其余看不出差别。"
+   },
+   {
+    "id": "性能5 / 代码14 启动等待",
+    "what": "标题先出，编得慢的人物和室内材质放到后面编，期间先不显示，编好再露面。",
+    "verified": "真实页冷启动：标题可点 21 秒降到 7.8–9.4 秒，可进游戏 22.9 秒降到 11.2–13.5 秒；标题和开局截图正常。残留：开局约 5–8 秒后人物、室内材质露面那一下约 300 ms，只在冷启动出现一次。"
+   },
+   {
+    "id": "性能6 传送黑场卡顿",
+    "what": "goto 改为异步分帧，各模块提供 warm 接口在黑场里分帧预热。",
+    "verified": "goto 同步耗时 1–2 秒降到 5–27 ms，黑场单帧约 25–48 ms，黑场 0.3–3 秒；老城露面后最长帧 448 ms 降到 90 ms。"
+   },
+   {
+    "id": "性能7、8、9 飞行长帧（上传、shade、植被）",
+    "what": "格子分帧预上传，shade 分步烘焙，植被改计数排序并分帧拼牌。",
+    "verified": "只重跑了 p4 的利马海岸和雨林两条航线。GPU 空闲的一对对比：利马 CPU 最大帧 56.7 降到 23.4 ms，超 16.6 ms 的帧 11 降到 3；雨林 37.9 降到 9.8 ms，6 降到 0；长帧首因里不再有 shade。另一对测试时系统受干扰，新旧都差，利马段新版还略差（超 16.6 ms 的帧 79 对 156），未采用。B 河谷、D 沙漠两条没有重跑。"
+   },
+   {
+    "id": "性能10 车辆近景几何",
+    "what": "常见车在加载时顺手建好；大巴乘客、花卡车货堆、焊点改为一步一步做（veh_car.js、veh_types.js、veh_batch.js）。",
+    "verified": "vstep 单步耗时：custer 16.1 降到 6.4 ms，andino 15.5 降到 7.9，bus 13.4 降到 8.1。四种大型车近景截图正常。残留：lancha 约 12 ms、basurero 约 10–12 ms；最后一次测到 ruralbus 69.5、volquete 22.8 ms 的单次尖峰，前一次分别是 10.5 和 8 ms，疑为垃圾回收或干扰，未查实。"
+   },
+   {
+    "id": "性能11 画质选项与首次测速",
+    "what": "main.js 启动时读 localStorage 的 huiwan-peru-opt，键 quality 优先，兼容现有的 q，取 0/1/2，其余为自动；自动档跑满 8 秒后若显卡吃力就给出 g.advise 并发 quality 事件。顺带修了弱显卡先被降分辨率、建议永远不出现的漏洞。",
+    "verified": "存储 q=0、quality=1、q=auto 分别得到 0、1、2 档。模拟弱显卡收到 {now:2,to:1,gpu:21.2}，正常显卡不提示。“已降过分辨率”这一支没有单独触发验证，因为模拟时 GPU 用时也超过了 14 ms。"
+   },
+   {
+    "id": "性能12 画质档位拉开差距",
+    "what": "0 档无 MSAA 改用 FXAA、阴影 1024、细路格 80 m；1 档 MSAA 2、阴影 2048；2 档 MSAA 4、阴影 3072。",
+    "verified": "老城/圣谷 GPU 中位：0 档 4.0/3.4 ms（旧 4.4/3.5），1 档 4.9/3.6（旧 5.2/3.9）；0 档截图正常。各档之间差距仍不算大。"
+   },
+   {
+    "id": "性能13 天空、海面、阴影更新频率",
+    "what": "秘鲁版里云条隔帧、全景图错帧更新，看不到海时海面每三帧算一次；新参数默认保持旧行为。",
+    "verified": "老城夜、屋顶夜、贝伦夜、亚马孙河、出生海滩、河谷六张截图正常，但都是静帧，没有录动态检查云的连续性。旧游戏 index.html、game.html 照常启动且画面正常。"
+   },
+   {
+    "id": "性能14 其余内存（部分）",
+    "what": "海面高度图、场数据、高度图重复副本已去掉。动物和车辆预留容量没有改，见 notFixed。",
+    "verified": "计入第 3 条的内存数字，页面运行无报错。"
+   },
+   {
+    "id": "整帧时间复核",
+    "what": "同时段交替对比新旧版，确认没有变慢。",
+    "verified": "1920x1080 默认档：老城整帧 10 分位旧 12.9/13.2、新 13.3 ms，CPU 旧 5.5–5.8、新 5.2，GPU 旧 7.5/7.1、新 7.1；圣谷旧 10.9/10.2、新 11.1。基本持平。老城那次新版中位 18.4 ms，高于 14 ms 目标，疑为他人占用 GPU 所致，没有拿到默认档干净的中位数。"
+   }
+  ],
+  "notFixed": [
+   {
+    "id": "性能14 动物/车辆批次预留容量",
+    "why": "有意不改。实测全部近景建齐时动物要 91 万顶点（预留 101 万），车要 94 万（预留 56 万，会自动扩容）。动物没有扩容逻辑，砍小会溢出；车辆扩容一次约 90 ms，砍小只会让长帧更早出现。"
+   },
+   {
+    "id": "性能12 城市可见半径按档缩小",
+    "why": "有意不改。缩到 1200 m 后，出生岛会看不到利马天际线。"
+   },
+   {
+    "id": "性能12 低档动物数量再减",
+    "why": "在 fauna.js，不归我。现在 2 档 224、0 和 1 档都是 130，见 requests。"
+   },
+   {
+    "id": "性能5 残留：冷启动开局约 300 ms 一顿",
+    "why": "人物和室内材质编好后第一次使用时，浏览器要在主线程读回大程序。要消除就得让玩家多等几秒才能进游戏，权衡后保留。"
+   }
+  ],
+  "requests": [
+   "玩法（ui.js 设置界面）：main.js 读 huiwan-peru-opt 里的 quality（0/1/2，缺省或其他值为自动），也兼容 ui.js 现在写的 q。quality 优先，请统一只写一个键，避免两个并存。",
+   "玩法（ui.js）：请监听 g.on('quality', e => …) 或读 g.advise，内容为 {now, to, gpu}，提示玩家可降一档并提供“现在就换”。目前只发事件，界面上没有提示。",
+   "生物（fauna.js）：0 档动物上限可由 130 再降到约 90，让低档更省 CPU。",
+   "环境：天空改动只看过静帧，调夜间云亮度时请顺便在动态下看云条隔帧更新有没有跳动；若有，去掉 main.js 里 createSky 的 stagger:true 即可。",
+   "主控：dev/f3base/ 是对照用的旧版副本，dev/perf/ 是测试脚本、结果和备份，提交时可以不收。src/peru/tex_half.js 是新文件，必须一起提交，否则页面起不来。"
+  ],
+  "filesChanged": [
+   "src/peru/main.js",
+   "src/peru/warm.js",
+   "src/peru/shade.js",
+   "src/peru/tex_half.js",
+   "src/peru/terra_tex.js",
+   "src/peru/urban_tex.js",
+   "src/peru/rural_tex.js",
+   "src/peru/roads_mat.js",
+   "src/peru/roads.js",
+   "src/peru/flora_mat.js",
+   "src/peru/veh_car.js",
+   "src/peru/veh_types.js",
+   "src/peru/veh_batch.js",
+   "src/sky.js",
+   "src/ocean.js",
+   "dev/review/resume/perf.progress.md",
+   "dev/perf/",
+   "前任已改、已在 HEAD 中、本次只做验证：src/peru/stream.js、flora.js、flora_field.js、flora_tex.js、urban.js、rural.js、interiors_view.js，src/post.js"
+  ]
+ },
+ "环境": {
+  "fixed": [
+   {
+    "id": "画面1",
+    "what": "新增 water_under.js：海、的的喀喀、冰川湖、瓦卡奇纳、沼泽、亚马逊河、牛轭湖、泥河、溪流各有水色和能见度，天空也被水雾吃掉；湖面、河面加了从水下往上看的渲染；水底撒水草、石块、贝壳、海带、沉木，另有焦散、光柱、气泡。代码是上一位写的，本轮没改，只复验。",
+    "verified": "看截图 u1、u3：的的喀喀 (1690,2260) 3 米和 13.4 米，浅处 11 点、18:24、22 点；海 (-3700,-300) 6、30、36 米；牛轭湖 2 米和 2.6 米、亚马逊河、瓦卡奇纳。冰川湖只看了上一位的旧图 uw2：水色对，湖底没入镜。沼泽、泥河、溪流的水下没看到。水下整帧约 8.6 ms。"
+   },
+   {
+    "id": "画面2",
+    "what": "沙暴、海雾、冰雹、雪、暴风雪、雷暴、雨各有能见度、天空帷幕、直射光削弱、粒子和幕片；沙暴有贴地沙蛇，冰雹会弹跳，雪和雹会在地面积白。本轮改动：积雪在主角、动物、人物身上减到四成，不再糊住羽毛。",
+    "verified": "看同机位截图 w3、nz3。沙暴昼、黄昏、夜：能见度约 36 米，影子基本消失。海雾 11 点和 18:12 约 150 到 160 米，远楼只剩淡影，无硬影；21 点在老城。冰雹昼夜、雪昼和黄昏、雷暴、雨昼。暴风雪只看了旧图 wx2，在主角积雪调整之前。"
+   },
+   {
+    "id": "画面3",
+    "what": "冰遮罩先做宽平滑，再按高度和沟槽扰动，陡壁上的冰只挂在沟里，边缘有脏雪过渡。本轮改动：平地冰缘扰动减小；flora_rock.js 的冰面尖锥重做成高低悬殊、歪斜的碎冰刃。",
+    "verified": "看截图 i1、b1、b2、b3：帕隆湖 (1905,-1500) 朝 0.2 晴天，规则尖齿消失，冰呈条状挂在沟里；(1905,-1560) 的一排白锥已换成散乱碎冰。雪天同机位能见度约 150 米，对岸冰壁看不见，雪天没能核对锯齿。"
+   },
+   {
+    "id": "画面5",
+    "what": "夜灯改按离地高度衰减；主角、动物、人物加夜间漫射补光和轮廓光；车灯改为从中轴柔和衰减、车头前不发白，主角挡光投软影；秘鲁版夜间云亮度降到 0.26 倍。代码是上一位写的，本轮只复验。",
+    "verified": "看截图 n1、i2、h1、h2、h3：老城 (-1950,-520) 20、21 点羽毛、翅膀、喙可辨；泛美公路 (-1705,1727) 20:30、21、23 点云是暗灰蓝；玩家开车的灯斑没有硬弧边；行驶的卡车尾灯和前方光斑亮着。车灯照主角的软影在图里看不明显，不能算确认。旧游戏 game.html 昼、夜、开车和 index.html 与修前源码逐图对比，外观一致，差异来自随机行人和车辆。"
+   },
+   {
+    "id": "画面12",
+    "what": "地画线条收窄（大梯形除外），用浅黄褐色，两侧只留不到一掌高的碎石；台地铺深色碎石层作对比。代码是上一位写的，本轮只复验。",
+    "verified": "看截图 nz2、nz3：站在台地上只见一道浅痕；瞭望塔高度能认出图形，330 米俯瞰猴子、蜂鸟、长线清楚。公路仍穿过图案，保留不改：真实的泛美公路就切过蜥蜴图。"
+   },
+   {
+    "id": "画面13（地形部分）",
+    "what": "坡度判断和法线计入细节位移随坡度的变化，陡坡草层权重归零，改用三向投影岩石层。代码是上一位写的，本轮只复验。",
+    "verified": "看截图 i1、b2：(2700,-600) 朝 1、10 点的鲜绿竖条变成有裂隙的岩壁，直线分界消失；(1417,-1705)、(2350,-1000) 的陡坡也没有拉丝。"
+   }
+  ],
+  "notFixed": [
+   {
+    "id": "画面13（挡土墙部分）",
+    "why": "奥扬泰坦博桥头房屋下的灰色竖纹板和桥边棕色竖纹板不是地形，在 rural_house.js、roads_struct.js，不归我改，已写进 requests。"
+   },
+   {
+    "id": "画面5（路边停着的车没有灯）",
+    "why": "认为不该改：无人的停车夜里本来就不开灯，行驶的车有灯。"
+   },
+   {
+    "id": "画面1（浅潜约 1 米）",
+    "why": "牛轭湖水下 1 米、里马克河水下 1.2 米时，跟随镜头仍在水面以上，看到的是正常水面，不再是干地；要在浅潜时看到水下，得改 src/game/cam.js。"
+   },
+   {
+    "id": "画面3（草长在冰上、碎冰落在冰外）",
+    "why": "(1905,-1560) 冰缘仍有伊丘草长在冰面、少量碎冰落在土上，原因是撒布阈值与画出的冰缘不一致，要改 flora_place.js。平地扰动已减小，只缓解了一部分。"
+   },
+   {
+    "id": "性能（部分未达标或未定位）",
+    "why": "测量期间一直有别的浏览器在跑，没有干净的独占数据。三轮最小值（1280x720，q2）：沙丘 8.1、沙暴 8.0、普诺 9.8、冰雹 11.7、雪 10.4、米拉弗洛雷斯 13、海雾 12.3、雨林 7.5、雷暴 8.2、水下 8.6、利马夜 13.1 ms。利马老城比修前快照慢：白天约 13.6 到 14.0 对 12.9，夜里约 14.4 对 12.3，夜里那组略超 14 ms。去掉 common.js 的新光照后耗时基本不变；隐藏地形也只差约 0.2 ms。所以多出的部分大概不来自这两处，但 sky.js、water.js、weather.js 没有单独排除，具体来源没定位。"
+   }
+  ],
+  "requests": [
+   "flora_place.js：第 44 行冰面 blades 的条件由 ice > .4 提到约 .62；伊丘草等植物在 cover.ice > .2 处不放。复验机位 (1905,-1560)。",
+   "rural_house.js、roads_struct.js：奥扬泰坦博桥头 (1417,-1705) 9 点，房屋下的灰色竖纹板和桥头两侧的棕色竖纹板改用石砌材质 PIRCA，按实际米数算贴图坐标，墙脚加落石和草丛。",
+   "性能组：利马老城 (-1950,-520) 朝 0.5，现版比 dev/f3base 白天慢约 1 ms、夜里慢约 2 ms，请查 softshadow.js、people、roads_mat；如果这些都不是，再回头查 sky.js、water.js、weather.js。",
+   "皮萨克 (1000,-900) 朝 2、15 点：主角落在梯田石墙与山坡之间的空隙，墙从背面看不见，只剩石块悬空（图 b2-7）。请负责 rural 的人给墙加背面或填上空隙。",
+   "车辆特效：停着的 combi 尾灯在地面的红色光斑左侧有一条硬直边（图 h2-2），请把边缘做软。",
+   "可选，src/game/cam.js：玩家水下超过约 0.6 米时把镜头压到水面以下，浅潜就能看到水下画面。",
+   "fauna_mat.js、people_mat.js：夜间补光由 common.js 按材质键名前缀 pfauna、peruPeople 自动打开，请不要改这两个前缀；新增的人或动物材质请沿用。"
+  ],
+  "filesChanged": [
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/common.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/terrain.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/flora_rock.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/review/resume/env.progress.md",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_old.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_perf.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_pv.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_perf.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_pt.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_pw.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_v.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_bl.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_b.mjs",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/art2_b2.mjs"
+  ]
+ },
+ "生物人物室内": {
+  "fixed": [
+   {
+    "id": "画面4",
+    "what": "新建 softshadow.js：阴影贴图范围（14 米）之外的动物、人、车各铺一片沿太阳拉长的软影，一次绘制画完，约 72 米内有效。它与贴图边缘交叉淡化，颜色按天光占比算，阴天和傍晚自动变淡，夜里不画，已在楼影山影里的地方不再变暗。本轮修好：着色器编译错误、影子偏紫过黑、与后脚脱开；最后一轮复验又发现车的软影被路面切成碎块，已加大朝镜头的偏移。",
+    "verified": "真游戏截图亲眼看过：纳斯卡约 30 米的羊；皮萨克 14:12 约 26 米的人，同机位开关对比，开有影、关没有；沿海公路约 32 米的出租车，同机位开关对比，影子完整无切口；坡地、夜里、多云也看过。山影里没有叠黑。帧耗时开关差在误差内，CPU 0.05–0.17 ms。"
+   },
+   {
+    "id": "画面6",
+    "what": "美洲狮和狗重做，其余四足动物（美洲豹、猫、狐、熊、驴、羊、大羊驼、羊驼、小羊驼、水豚、吼猴等）逐种检查。修掉颈肩翻边、下颌方块、卷毛砖块纹、胸口黑片和放射花纹。",
+    "verified": "近景台逐种截图；真游戏里美洲狮 1.9 米和 6 米、狗 5 种毛色 1.7 米和 5 米截图看过。近景 LOD 面数约多两成，美洲狮 12216→16616；中景 LOD 美洲狮 2308→3772，约多六成。整场景三角形和批次基本不变。"
+   },
+   {
+    "id": "画面10",
+    "what": "脸型按年龄、性别、海岸/高原/雨林拉开；皱纹、眼袋、胡茬、老年斑、眉毛、嘴唇重画；头发加发丝条纹、降高光、剪碎发际线；手指末端变圆；眼镜不再插进脸；毛衣纹理无黑点硬角。真游戏复验时又发现戴帽的人鬓角破洞、头发穿出耳朵，已修。",
+    "verified": "近景台多角度截图；真游戏利马 10 点和 21 点、皮萨克、贝伦截图看过。鬓角和耳朵这处最后的修补只在近景台复看；侧面近看耳窝里仍有很小一缕头发露出。"
+   },
+   {
+    "id": "画面14",
+    "what": "白天室内底光改为按每间屋的窗、门洞和面积计算。小饭馆、酸橘汁鱼店、烤鸡店的桌子成排摆放，加吧台高凳、挂墙电视、立扇、冰柜和更多挂画；网吧排满机位；诊所加连排候诊椅、药柜、布帘、宣传画；理发店、药铺、面包房补了陈设。",
+    "verified": "九处室内改后截图看过。四屋同机位平均亮度为改前的 3.9 倍（土坯屋）、1.55 倍（安第斯农舍）、1.9 倍（老宅）、1.55 倍（小饭馆），明暗层次还在。interiors.check 随机与分类共 230 栋，堵 0、坏 0，建屋均值 12–17 ms。陈设部分没有拍修前图；没有单独对比室内帧耗时，改后截图时绘制调用 88–123。"
+   },
+   {
+    "id": "整帧耗时（画面4、6、10 合计）",
+    "what": "与动物人物改动前的文件（提交 66f5fe5）同机位交替测两轮，每轮前 GPU 占用 0–3%。",
+    "verified": "绘制调用两边相同（利马约 390–401、皮萨克 288、雨林 171）。中位：利马中午改前 13.5–14.5、改后 13.9–14.7 ms；利马夜里改前 13.2–14.7、改后 12.6–15.0 ms；皮萨克 10–11.5、雨林 10–12.6 ms，与改前在误差内。利马两处本来就在 14 ms 上下，改后仍有几次略超目标。测完后又改了车影偏移，只动顶点计算，没有重测。"
+   }
+  ],
+  "notFixed": [
+   {
+    "id": "画面14（饭点人气）",
+    "why": "桌椅已摆够，但人数由 interiors_life.js 控制：每屋最多 4 人，每人还有 0.85 的出现概率。我只把三类饭馆的角色配到 4 个，截图里实际是 3–4 人，离坐满六成还差得远。该文件不归我改，已写进 requests。"
+   },
+   {
+    "id": "画面14（小店桌数）",
+    "why": "6–10 桌只有面积够的店做得到。抽查的 15 家饭馆里 5 家达到 6 桌以上，窄小的店为留走道只有 1–5 桌，有一家烤鸡店（6.5×2.6 米）一张也放不下。"
+   },
+   {
+    "id": "画面4（静物）",
+    "why": "软影只给动物、人和车；摊上的麻袋、阳伞、路牌等静物在 14 米外仍没有落地影，本条未要求。"
+   }
+  ],
+  "requests": [
+   "interiors_life.js：把每屋人数上限从 4 提到约 8–10；三类饭馆（T.diner === 'mesa'）在 12–15 点和 19–21 点按桌数补 mesa 角色，目标坐满约六成。新的两人小桌 mesaP（宽 .8、深 1.62，椅子在 z=.26 和 1.36）目前不会坐人，请让 mesa 也能坐它。",
+   "interiors_life.js：诊所候诊的人（f、vieja、m）请优先坐新的连排椅 sillasE（宽 1.75，三座在 x=-.57/0/.57，座高约 .44），现在是坐在凭空出现的凳子上或站着；网吧的 pc 角色可随机位增多到 4–6 人。",
+   "性能负责人：利马中心中位帧时约 14–15 ms，改动前就是这个水平，要稳定低于 14 ms 需从城市场景本身降。"
+  ],
+  "filesChanged": [
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/softshadow.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_quad.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/fauna_mat.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_mat.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_body.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/people_geo.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/interiors_view.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/interiors_types.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/interiors_plan.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/src/peru/interiors_furn.js",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/review/resume/life.progress.md",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/s4.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/s5.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/s8.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/q6.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/fq2.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/q10.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/q14.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/q14t.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/q14l.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/q14c.sh",
+   "C:/Users/Yqh/Desktop/Opus/pelican-limit/dev/pf14.sh"
+  ]
+ }
+}

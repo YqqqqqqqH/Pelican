@@ -10,11 +10,22 @@ export function createKick({ renderer, scene, camera, target }) {
   const sig = (o, m) => m.uuid + (o.isInstancedMesh ? 'i' + !!o.instanceColor : o.isBatchedMesh ? 'b' : o.isSkinnedMesh ? 's' : '') + (o.isPoints ? 'p' : ''), run = l => { if (!l.length) return; const rt = renderer.getRenderTarget(); renderer.setRenderTarget(target); try { renderer.compile({ traverse: f => l.forEach(f), traverseVisible() { } }, camera, scene); } finally { renderer.setRenderTarget(rt); } };
   // 把场景里还没编过的材质（连同投影用的深度材质）一次交出去，不等结果
   function kick(extra = []) {
-    const main = [], dep = []; const see = o => { if (!o.material || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; for (const m of [].concat(o.material)) { const k = sig(o, m); if (!seen.has(k)) { seen.add(k); main.push(o); } if (o.castShadow && o.isMesh && !Array.isArray(o.material)) { const c = o.customDepthMaterial, side = m.shadowSide ?? SIDE[m.side], cut = (m.map || m.alphaMap) && m.alphaTest > 0; if (!c && cut) continue; const d = c || (DM[side] ??= new THREE.MeshDepthMaterial({ side })), q = 'd' + side + sig(o, d); if (!seen.has(q)) { seen.add(q); if (c) c.side = side; dep.push([o, d]); } } } };
-    scene.traverse(see); extra.forEach(see); run(main); if (dep.length) { const keep = dep.map(([o]) => o.material); dep.forEach(([o, d], i) => { keep[i] = o.material; o.material = d; }); try { run(dep.map(e => e[0])); } finally { for (let i = dep.length; i--;) dep[i][0].material = keep[i]; } } }
+    const main = [], dep = []; const see = o => { if (!o.material || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; for (const m of [].concat(o.material)) { const k = sig(o, m); if (!seen.has(k)) { seen.add(k); main.push(o); } if (o.castShadow && o.isMesh && !Array.isArray(o.material)) { const c = o.customDepthMaterial, side = m.shadowSide ?? SIDE[m.side], at = m.alphaToCoverage ? .5 : m.alphaTest, cut = (m.map || m.alphaMap) && at > 0; const d = c || (DM[side + (cut ? m.uuid : '')] ??= new THREE.MeshDepthMaterial({ side })), q = 'd' + side + at + !!m.map + !!m.alphaMap + sig(o, d); if (!seen.has(q)) { seen.add(q); dep.push([o, d, { side, alphaTest: at, map: m.map ?? null, alphaMap: m.alphaMap ?? null }]); } } } };
+    scene.traverse(see); extra.forEach(see); run(main); for (const [o, d, v] of dep) { const m = o.material; Object.assign(d, v); o.material = d; /* 和 three 画阴影时一样抄过去，编出来的变体才对得上 */ try { run([o]); } finally { o.material = m; } } }
   return { kick, mesh: (mat, cast) => { const m = new THREE.Mesh(tri, mat); m.castShadow = !!cast; return m; },
-    // 等全部编完；on(完成比例)
-    async wait(on, max = 40000) { const t = performance.now(); for (;;) { const P = renderer.info.programs; let n = 0; for (const p of P) if (p.isReady()) n++; on?.(n / P.length); if (n === P.length || performance.now() - t > max) return; await new Promise(r => setTimeout(r, 40)); } } };
+    // 编得最慢又不急着露面的（室内、人）：不等它们，编好之前先藏着。返回的函数每帧问一次，true 表示都好了；传 true 就不等了
+    late(re) { const P = renderer.info.programs.filter(p => re.test(p.cacheKey.slice(-60)) && !p.isReady()); if (!P.length) return null; const O = []; scene.traverse(o => { if (o.material?.customProgramCacheKey && re.test(o.material.customProgramCacheKey()) && !o.userData.lateMask) { o.userData.lateMask = o.layers.mask; o.layers.mask = 0; O.push(o); } }); return now => { if (!now && !P.every(p => p.isReady())) return false; for (const o of O) { o.layers.mask = o.userData.lateMask; delete o.userData.lateMask; } for (const p of P) p.getUniforms(); return true; }; },
+    // 首次使用要在主线程读回编译结果和变量表，大的一个近 200 ms：趁还在加载先读掉
+    use(skip = null) { for (const p of renderer.info.programs) if (!skip?.test(p.cacheKey.slice(-60))) p.getUniforms(); },
+    // 等全部编完（skip 里的除外）；on(完成比例)
+    async wait(on, skip = null, max = 40000) { const t = performance.now(); for (;;) { const P = renderer.info.programs.filter(p => !skip?.test(p.cacheKey.slice(-60))); let n = 0; for (const p of P) if (p.isReady()) n++; on?.(n / P.length); if (n === P.length || performance.now() - t > max) return; await new Promise(r => setTimeout(r, 40)); } } };
+}
+
+// 空着的批次（没有一个实例露面）是不会真画的，首次绘制的代价就留到了半路上：预热时借一个实例出来画一笔
+export function wake(o, undo) {
+  if (o.isBatchedMesh) { const I = o._instanceInfo, i = I.findIndex(q => q.active); if (i < 0 || I.some(q => q.active && q.visible)) return; const a = o.perObjectFrustumCulled, s = o.sortObjects; o.perObjectFrustumCulled = o.sortObjects = false; o.setVisibleAt(i, true); undo.push(() => { o.setVisibleAt(i, false); o.perObjectFrustumCulled = a; o.sortObjects = s; }); }
+  else if (o.isInstancedMesh && !o.count) { o.count = 1; undo.push(() => { o.count = 0; }); }
+  else if (o.geometry?.isInstancedBufferGeometry && !o.geometry.instanceCount) { const q = o.geometry; q.instanceCount = 1; undo.push(() => { q.instanceCount = 0; }); }
 }
 
 // ── 自动分辨率 ──

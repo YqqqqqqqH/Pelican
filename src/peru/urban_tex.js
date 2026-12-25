@@ -1,5 +1,5 @@
 // 海岸建筑的共享贴图：GPU 生成的墙材数组（A=√反照率+粗糙度，N=法线xy+高度+AO）与 canvas 招牌/涂鸦/水渍图集。
-import * as THREE from 'three'; import { Pass } from '../sky.js'; import { rng } from '../common.js';
+import * as THREE from 'three'; import { halfN } from './tex_half.js'; import { Pass } from '../sky.js'; import { rng } from '../common.js';
 export const M = { STU: 0, BRK: 1, TIL: 2, CON: 3, PLK: 4, WOD: 5, TIN: 6, STO: 7, ADO: 8, CAN: 9, MAY: 10, MET: 11, SLB: 12, PAS: 13, EST: 14, PLY: 15, TEJ: 16, ASH: 17, CLO: 18, LEA: 19, NOI: 20 };
 // 每层贴图覆盖的米数
 export const TT = [2.4, 2.04, 1.25, 2.6, 1.2, 1, 1.52, 2.6, 2.4, .9, 1.2, 1.6, 4, 2, .8, 2.44, 1.8, 2.7, .5, .8, 9];
@@ -61,9 +61,9 @@ void surf(vec2 u, out float h, out vec3 c, out float r, out float ao){ h = 0.; c
 void main(){ float h, r, ao; vec3 c; surf(vUv, h, c, r, ao); if (UL == 20) { gl_FragColor = vec4(clamp((c - .5) * 1.7 + .5, 0., 1.), clamp((r - .5) * 1.7 + .5, 0., 1.)); return; } gl_FragColor = uOut == 0 ? vec4(sqrt(clamp(c, 0., 1.)), clamp(r, 0., 1.)) : vec4(h, clamp(ao, 0., 1.), 0., 1.); }`;
 const FN = `varying vec2 vUv; uniform sampler2D tH; uniform float uTile, uPx; void main(){ vec2 a = texture2D(tH, vUv).rg; float x = texture2D(tH, fract(vUv + vec2(uPx, 0.))).r, y = texture2D(tH, fract(vUv + vec2(0., uPx))).r; vec3 n = normalize(vec3(-vec2(x - a.r, y - a.r) / (uPx * uTile), 1.)); gl_FragColor = vec4(n.xy * .5 + .5, clamp(a.r * 20., 0., 1.), a.g); }`;
 export function createWallTex(renderer, quality) {
-  const S = quality > 1 ? 1024 : 512, n = TT.length, pass = new Pass(renderer), mk = () => { const t = new THREE.WebGLArrayRenderTarget(S, S, n, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = quality > 1 ? 4 : 2; return t; };
-  const A = mk(), B = mk(), hr = new THREE.WebGLRenderTarget(S, S, { type: THREE.FloatType, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), px = { value: 1 / S };
-  const ms = TT.map((t, i) => pass.mat(FS, { uOut: { value: 0 }, uTile: { value: t }, uPx: px }, { UL: i })), mn = pass.mat(FN, { tH: { value: hr.texture }, uTile: { value: 1 }, uPx: px }), sc = new THREE.Scene(); for (const m of [...ms, mn]) sc.add(new THREE.Mesh(pass.mesh.geometry, m)); renderer.setRenderTarget(A, 0); renderer.compile(sc, pass.cam); renderer.setRenderTarget(null);
+  const S = quality > 1 ? 1024 : 512, n = TT.length, pass = new Pass(renderer), mk = (S) => { const t = new THREE.WebGLArrayRenderTarget(S, S, n, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = quality > 1 ? 4 : 2; return t; };
+  const A = mk(S), B = mk(S > 512 ? S / 2 : S), hr = new THREE.WebGLRenderTarget(S, S, { type: THREE.FloatType, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), px = { value: 1 / S };
+  const ms = TT.map((t, i) => pass.mat(FS, { uOut: { value: 0 }, uTile: { value: t }, uPx: px }, { UL: i })), mn = pass.mat(S > 512 ? halfN(FN) : FN, { tH: { value: hr.texture }, uTile: { value: 1 }, uPx: px }), sc = new THREE.Scene(); for (const m of [...ms, mn]) sc.add(new THREE.Mesh(pass.mesh.geometry, m)); renderer.setRenderTarget(A, 0); renderer.compile(sc, pass.cam); renderer.setRenderTarget(null);
   for (let i = 0; i < n; i++) { A.texture.generateMipmaps = B.texture.generateMipmaps = i === n - 1; ms[i].uniforms.uOut.value = 0; pass.run(ms[i], A, i); ms[i].uniforms.uOut.value = 1; pass.run(ms[i], hr); mn.uniforms.uTile.value = TT[i]; pass.run(mn, B, i); } for (const m of [...ms, mn]) m.dispose(); hr.dispose();
   return { A: A.texture, N: B.texture, S };
 }

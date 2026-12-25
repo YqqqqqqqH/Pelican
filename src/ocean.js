@@ -323,7 +323,9 @@ export function createOcean({ renderer, scene, track, terrain = null, quality = 
   function normalAt(x, z, out = new THREE.Vector3()) { const e = .25; return out.set(heightAt(x - e, z) - heightAt(x + e, z), 2 * e, heightAt(x, z - e) - heightAt(x, z + e)).normalize(); }
 
   let warm = 0;
+  let owe = 0, skip = 0; // api.lazy(camera) 为真（镜头离海远）时每三帧算一次，欠下的时间一起补
   function update(dt, camera, riderPos) {
+    if (warm && api.lazy?.(camera)) { owe += dt; if (++skip % 3) return; dt = owe; } owe = 0;
     const rp = riderPos || camera.position; dt = Math.min(dt, .1);
     if (!warm) { warm = 1; for (let i = 0; i < 40; i++) { time += .1; runFFT(.1); } }
     time += dt; if (dt > 0) runFFT(dt); if (idle++ < 30 && task < 4) doTask();
@@ -333,5 +335,5 @@ export function createOcean({ renderer, scene, track, terrain = null, quality = 
   // 立在水里的盒状物 [x, z, 半宽x, 半宽z, 顶高]，最多 4 个：给出接触泡沫、倒影与日影
   function setObstacles(list) { list.slice(0, 4).forEach((o, i) => { mat.uniforms.uOb.value[i].set(o[0], o[1], o[2], o[3]); mat.uniforms.uObT.value[i] = o[4]; }); mat.uniforms.uObN.value = Math.min(4, list.length); }
   if (terrain) setTerrain(terrain); if (terrain?.piers) setObstacles(terrain.piers);
-  return { group, mesh, material: mat, caustics: rtCau.texture, heightAt, normalAt, update, disturb, setTerrain, setReflected, setObstacles, get time() { return time; }, stats: { sc: mss0, mss: specs.map(s => s.mss), std: specs.map(s => Math.sqrt(s.v)), tris: geo.index.count / 3, verts: geo.attributes.position.count } };
+  const api = { group, mesh, material: mat, caustics: rtCau.texture, heightAt, normalAt, update, disturb, setTerrain, setReflected, setObstacles, get time() { return time; }, stats: { sc: mss0, mss: specs.map(s => s.mss), std: specs.map(s => Math.sqrt(s.v)), tris: geo.index.count / 3, verts: geo.attributes.position.count } }; return api;
 }

@@ -206,7 +206,8 @@ vec3 skyAll(vec3 d, out float Tr){
   return res; }
 `;
 
-export function createSky({ renderer, scene, quality = 2 }) {
+// stagger：平稳时云条与全景图错开帧、隔帧做（默认关，和从前一样）；shadowSize：阴影图边长，默认随档位
+export function createSky({ renderer, scene, quality = 2, stagger = false, shadowSize = 0 }) {
   const pass = new Pass(renderer), group = new THREE.Group(); group.name = 'sky';
   // ---------- 静态 LUT ----------
   const rtT = new THREE.WebGLRenderTarget(256, 64, rtOpt()), rtM = new THREE.WebGLRenderTarget(32, 32, rtOpt());
@@ -339,7 +340,7 @@ export function createSky({ renderer, scene, quality = 2 }) {
 
   // ---------- 主光 ----------
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true;
-  const SM = [1024, 2048, 4096][quality] || 4096, EXT0 = 16; let EXT = EXT0; sun.shadow.mapSize.set(SM, SM);
+  const SM = shadowSize || [1024, 2048, 4096][quality] || 4096, EXT0 = 16; let EXT = EXT0; sun.shadow.mapSize.set(SM, SM);
   Object.assign(sun.shadow.camera, { left: -EXT, right: EXT, top: EXT, bottom: -EXT, near: 1, far: 220 }); sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -.00012; sun.shadow.normalBias = .014; sun.shadow.radius = quality > 1 ? 2.2 : 1.4;
   group.add(sun, sun.target); scene.add(group);
@@ -434,7 +435,7 @@ export function createSky({ renderer, scene, quality = 2 }) {
   let texel = 2 * EXT / SM; const lx = new THREE.Vector3(), ly = new THREE.Vector3(), lz = new THREE.Vector3(), fp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), sz = new THREE.Vector2();
   function refreshEnv() { pass.run(envMat, rtEnv); envRT = pmrem.fromEquirectangular(rtEnv.texture, envRT); scene.environment = envRT.texture; envEl = sunEl; envAge = 0; envWant = false; api.envDirty = false; }
 
-  function update(dt, camera, focus) {
+  let beat = 0; function update(dt, camera, focus) {
     clock += dt;
     if (skyDirty) { pass.run(skyMat, rtSky); skyDirty = false; panoAge = 99; }
     // 云：光向变化越大补得越快；突变时整圈重算
@@ -443,10 +444,10 @@ export function createSky({ renderer, scene, quality = 2 }) {
     if (first || jump > 6) { strip = 0; bakeStrips(STRIPS); solo = true; panoAge = 99; }
     else if (turn > 12) { // 日月交接：此刻直射为 0，几帧内换好光向即可
       if (strip && buildL.dot(U.uSunDir.value) < .98) strip = 0; if (bakeStrips(12)) { solo = true; panoAge = 99; } }
-    else { fast = turn > 3 ? 5 : turn > 1 ? 2 : 1; if (bakeStrips(fast)) solo = false; }
+    else { fast = turn > 3 ? 5 : turn > 1 ? 2 : 1; if (!(stagger && fast === 1 && ++beat & 1) && bakeStrips(fast)) solo = false; }
     su.tCA.value = solo ? cB.texture : cA.texture; su.tCB.value = cB.texture; su.uAgeA.value = solo ? clock - tB : clock - tA; su.uAgeB.value = clock - tB;
     su.uBlend.value = solo ? 1 : smooth(0, 1, strip / STRIPS); su.uCirT.value = clock * .016;
-    if (++panoAge >= 3 || first) { pass.run(panoMat, rtPano); panoAge = 0; }
+    if (++panoAge >= (stagger ? 4 : 3) && !(stagger && fast === 1 && panoAge < 9 && !(beat & 1)) || first) { pass.run(panoMat, rtPano); panoAge = 0; }
     envAge += dt; api.envDirty = envWant; envCool += 1;
     if (first || envWant && envCool > 9 || envAge > 1000) { refreshEnv(); envCool = 0; }
     first = false;
